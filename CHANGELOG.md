@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.205.0] - 2026-11-29
+
+### r276 媒体二进制基建原语下沉（详录见 ../docs/rounds/middleware/rounds/r276.md；r247 挂账直兑）
+
+- **feat(media)**: 新模块 `nexus.media_ffmpeg` 公开面（11 名，消费=piying/yiwei 三仓直替，业务仓走子模块形态不钉包根）：
+  - `nexus.media_ffmpeg`: MediaQualityEvents, MediaToolError, bin_has, probe_duration_s, probe_duration_s_sync, probe_format_tags, probe_media_quality, resolve_ffmpeg_exe, resolve_ffprobe_exe, resolve_imageio_ffmpeg_exe, run_media_bin
+  - 收归面=四种二进制解析形态并存（imageio/系统 which/PATH 裸名三态 × 三仓）+子进程执行错误信封+时长探测（ffprobe 优先·Duration 正则回退）+质检事件解析（blackdetect/freezedetect/silencedetect）+format_tags 元数据读；合成编排（ass 烧录/ducking/双通道）业务性强留 piying（r247 判词）
+- **refactor(media_tts)**: `_ffmpeg_exe` 委托 `media_ffmpeg.resolve_ffmpeg_exe`（公开 API/空 pcm 守卫/`_synthesize_pcm` patch 面零变化）
+
+
 ## [1.204.0] - 2026-11-29
 
 ### r275 公开面声明面收口+REL 门禁落位（详录见 ../docs/rounds/middleware/rounds/r275.md；版本号顺延注记：1.203.0 已由并行批 f7760d3〔r145 EE2 统计原语 nexus.stats〕随批占用，其面登记归该版窗）

@@ -53,9 +53,9 @@ async def resolve_volc_tts_key() -> str:
 
 
 def _ffmpeg_exe() -> str:
-    import imageio_ffmpeg
+    from nexus.media_ffmpeg import resolve_ffmpeg_exe
 
-    return imageio_ffmpeg.get_ffmpeg_exe()
+    return resolve_ffmpeg_exe()
 
 
 async def pcm_to_mp3(pcm_path: Path, mp3_path: Path, sample_rate: int = _SAMPLE_RATE) -> None:
