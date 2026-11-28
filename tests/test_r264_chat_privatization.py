@@ -1,9 +1,14 @@
-"""r264 刀B 守底：chat 私有化（包内 9 锚迁 _chat）公开 alias 契约。
+"""chat 公开面契约守底（r264 刀B 建，r277 转正）。
 
-- alias 同一性：chat 与 _chat 同一函数对象（全签名保真，nexus-agent
+r277 翻案：r264「alias 退役窗」前提证伪——业务仓 messages→str 消费在 ask
+（单条 str）与 chat_with_usage（账单 dict）之间无承载面，机械迁移只产出血
+`_chat` 私有面直呼（9 处/5 仓实锚）。alias 转正为公开组合原语：ask/chat/
+chat_with_usage/chat_json 四面，业务仓禁直呼 `_chat`。
+
+- 同一性：chat 与 _chat 同一函数对象（全签名保真，nexus-agent
   llm_signature_probe 逐参 inspect.signature 核对面零漂移）
-- 位置实参契约：llm_utils.py:372 `llm._chat(messages, ...)` 位置形态保真
-- patch 面随迁：实例 _chat patch 拦截 chat_json 链（存量 6 处 patch 同口径）
+- 位置实参契约：llm_utils `chat_fn(messages, ...)` 位置形态保真
+- patch 面纪律：类级绑定不吃实例 `_chat` patch——桩必须钉公开名 chat
 """
 from __future__ import annotations
 

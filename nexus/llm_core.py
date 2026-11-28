@@ -239,19 +239,18 @@ class LLMCore:
         tools: Optional[list[object]] = None,
         _want_usage: bool = False,
     ) -> str | dict[str, object]:
-        """内部组合原语底座（r264 刀B 私有化）：本方法是 ask/chat_with_usage
+        """内部组合原语底座：本方法是 ask/chat_with_usage
         （本类两方法，符号锚定勿引行号——行号锚三轮漂移判例 r263 P2-1+r264 P3-1）
         与 ask_json 计费孪生 _billing_chat（llm.py）及 LLMJsonClient 五方法
         （llm_client.py _ask_json_once/_verified_chat/chat/_vision_chat/
         ask_json_multimodal 内）与 chat_json plumbing（llm_utils._chat_json_core，
         duck-type 双名兼容 getattr(llm,"_chat") or llm.chat）的底座——包内底座
         调用共 9 处（r264 普查勘误：r263「8 处」漏记 llm_utils 形参 receiver，
-        grep self.chat|_svc.chat 模式盲区）。外部公开名 chat=全签名保真 alias
-        （退役窗=条件触发器：oneNote/suki/codeBlock/nexus-agent 业务消费迁移组合
-        原语面完成后撤，禁 M8 时间窗自动到期——r264 陪审团 P0 勘误：r263「业务仓
-        裸 chat 跨包消费=0」失实，实锚=oneNote chat.py:41/suki rag_service.py:90+
-        summary_service.py:32/codeBlock llm.py:62,254/nexus-agent funnel
-        llm_client.py:33）。外部新接入请走 ask/chat_with_usage。
+        grep self.chat|_svc.chat 模式盲区）。公开名 chat=全签名保真同一实现
+        （r277 转正：r264 退役窗前提证伪翻案——业务仓 messages→str 消费形态在
+        ask 单条 str 与 chat_with_usage 账单 dict 之间无承载面，机械迁移只会
+        产出血 `_chat` 私有面直呼；转正后公开组合原语四面=ask/chat/
+        chat_with_usage/chat_json，业务仓禁再直呼 `_chat` 私有面）。
 
         images（r30 additive）：data URL/URL 列表，挂到末条 user 消息尾部
         （convert_messages 位置契约）；带图调用恒绕 PromptCache——缓存 key 只拼
@@ -315,7 +314,7 @@ class LLMCore:
             messages=[{"role": "user", "content": prompt}], system=system, **kwargs
         )
 
-    # r264 刀B：公开名=全签名保真 alias（同一函数对象，签名探针契约逐参保真——
-    # nexus-agent llm_signature_probe 逐参 inspect.signature 核对面）。退役窗=条件
-    # 触发器（业务仓消费迁移完成），禁时间窗自动到期。
+    # r277 转正：公开组合原语（多轮 messages→str，账单需求走 chat_with_usage）。
+    # 同一函数对象=全签名保真，nexus-agent llm_signature_probe 逐参核对面；
+    # 类级绑定不吃实例级 `_chat` patch——测试桩必须钉公开名 chat（r277 判例）。
     chat = _chat

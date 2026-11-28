@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.206.0] - 2026-11-29
+
+### r277 LLM 公开 chat 面定名收口（r264 alias 退役窗翻案转正，详录见 ../docs/rounds/middleware/rounds/r277.md）
+
+- **refactor(llm_core)**: 公开名 `chat` alias 转正——r264 退役窗前提证伪（业务仓 messages→str 消费在 ask 单条 str 与 chat_with_usage 账单 dict 之间无承载面，机械迁移产出血 `_chat` 私有面直呼 9 处/5 仓实锚）；转正后公开组合原语四面=ask/chat/chat_with_usage/chat_json，业务仓禁再直呼 `_chat`（docstring 契约面更新，零行为变更）。
+- **test(conftest)**: anyio_backend 单 asyncio 后端钉死——trio 在场时 pytest-anyio 双后端参数化致收集数随环境漂移 ±119（[trio] 后缀），S195 根因清偿，收集数 1747→1623 同口径单源。
+- **test(r264 守底)**: docstring 契约面从「alias 过渡退役」改「公开面转正」+patch 桩钉公开名纪律；业务仓 `_chat`→`chat` 直替面=oneNote/suki/codeBlock/verseCraft/nexus-agent/promptGenius 各自仓提交。
+
+
 ## [1.205.0] - 2026-11-29
 
 ### r276 媒体二进制基建原语下沉（详录见 ../docs/rounds/middleware/rounds/r276.md；r247 挂账直兑）
