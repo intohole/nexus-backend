@@ -44,6 +44,12 @@ def create_standard_lifespan(
         db_init = init_db_fn or init_db
         db_close = close_db_fn or close_db
         try:
+            try:
+                from nexus.config.preflight import preflight_nexus_config
+
+                preflight_nexus_config(fail_loud=False)
+            except Exception as exc:
+                logger.warning("config preflight failed (non-blocking): %s", exc)
             await db_init()
             if use_uc:
                 await init_uc_sdk_from_lion()

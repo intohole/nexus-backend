@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.207.0] - 2026-11-29
+
+### S222 CF3 启动期配置预检显影原语（offpeak-58d8ed38·S221 供料 CF 族直兑）
+
+- **feat(config)**: 新模块 `nexus.config.preflight` 公开面（5 名）：run_config_preflight / preflight_nexus_config / PreflightReport / PreflightFinding / ConfigPreflightError——对 Settings 构造输入面三态体检（missing required / extra unknown〔casefold 对齐 case_sensitive=False〕/ empty string 空串真值），每 finding warning 显影+summary 日志；fail_loud 可配门（默认 warn 不阻断启动，防 warn-only 假 enforce=门语义显式）；嵌套 section 一层递归（key 前缀 sub. 形态）。
+- **feat(lifespan)**: create_standard_lifespan 启动期接线 preflight_nexus_config(fail_loud=False)——全舰队标准 lifespan 模板自动获得启动配置预检显影（试点=nexus-backend 自身，舰队扩散配方=业务仓 Settings 类传 run_config_preflight 自行体检，登记 backlog）。
+- 对照正典：smartCode r32 启动预检+S221 census 面2「40/44 仓模板化零预检报告面」定谳收口。
+- **chore(config) 优胜劣汰刀**: 撤 `deep_merge` 顶层导出（`__init__.py` `__all__` 去名）——A11 证据=全工作区 .py 扫描零跨仓 import（usercenter/hermes 命中均为同名自有私有实现）+四盲区过（REEXPORTS 无/import_module 无/懒 import 无/仓内业务层零消费）；真身 `nexus/config/loader.py:14` 与内部消费 `:55`（load_project_config merge 路径）保留零变化。
+
 ## [1.206.0] - 2026-11-29
 
 ### r277 LLM 公开 chat 面定名收口（r264 alias 退役窗翻案转正，详录见 ../docs/rounds/middleware/rounds/r277.md）
