@@ -36,6 +36,11 @@ class YamlSectionSettings(BaseSettings):
         )
         return config
 
+    @classmethod
+    def load_raw_yaml(cls) -> dict[str, object]:
+        """类级读取 raw yaml 面（不触发构造），供启动预检等体检面消费。"""
+        return cls.__new__(cls)._load_raw_yaml()
+
     def __init__(self, **kwargs: object) -> None:
         raw = self._load_raw_yaml()
         if raw:

@@ -99,3 +99,24 @@ class TestNexusPreset:
         report = preflight_nexus_config(fail_loud=False)
         assert isinstance(report, PreflightReport)
         assert any(f.key == "typo_top" for f in report.findings)
+
+
+class TestYamlSectionLoadRaw:
+    def test_load_raw_yaml_classmethod(self, tmp_path):
+        from pathlib import Path as _P
+        from typing import ClassVar
+
+        from nexus.config.yaml_settings import YamlSectionSettings
+
+        cfg = tmp_path / "config.yaml"
+        cfg.write_text("app:\n  name: x\ntypo_section:\n  k: v\n", encoding="utf-8")
+
+        class _S(YamlSectionSettings):
+            yaml_sections: ClassVar[dict] = {}
+
+            def yaml_sources(self) -> list[_P]:
+                return [cfg]
+
+        raw = _S.load_raw_yaml()
+        assert raw.get("app") == {"name": "x"}
+        assert "typo_section" in raw
