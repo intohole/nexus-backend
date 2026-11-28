@@ -1,0 +1,55 @@
+# Changelog
+
+## [1.204.0] - 2026-11-29
+
+### r275 公开面声明面收口+REL 门禁落位（详录见 ../docs/rounds/middleware/rounds/r275.md；版本号顺延注记：1.203.0 已由并行批 f7760d3〔r145 EE2 统计原语 nexus.stats〕随批占用，其面登记归该版窗）
+
+- **feat(surface)**: 态二漂移声明面收口——44 个文件模块补/扩 `__all__`（88 名，消费证据=根仓 out/s219/census.json 归一化+文件模块扩面后 114 对→声明后 21 对；ironman 侧 5 名见其仓 CHANGELOG [0.32.0]）：
+  - `nexus.api_decorators`: preserve_resolved_signature
+  - `nexus.audit`: log_audit
+  - `nexus.auth`: get_auth_deps, get_current_user_full_normalized
+  - `nexus.backup`: backup_cli, table_count
+  - `nexus.backup_shim`: BackupShim
+  - `nexus.business_probe`: LLM_TIMEOUT_S, PROBE_TABLE, SCHED_TICK_MAX_AGE_S
+  - `nexus.clarify`: ClarifyOption, ClarifyQuestion, question
+  - `nexus.context`: get_user_id, set_request_context
+  - `nexus.cost_guard`: BudgetPeriod
+  - `nexus.credits_tiers`: DEFAULT_LITE_FACTOR, DEFAULT_PREMIUM_FACTOR
+  - `nexus.crontab`: CronScheduler, next_run_at
+  - `nexus.defaults`: BOOTSTRAP_SERVICE_URLS
+  - `nexus.discovery`: get_registry
+  - `nexus.errors`: ContentFilterError, DatabaseError, ForbiddenError, NexusError, RateLimitError
+  - `nexus.export`: file_download_response, rows_to_csv
+  - `nexus.file_lifecycle`: FileFace, quota_check
+  - `nexus.harness`: LoopLimits, LoopOutcome, LoopStep, LoopView, parse_action
+  - `nexus.infra`: get_beememory_base_url, get_llm_quota_config, get_promptmanager_config, get_uc_auth
+  - `nexus.internal_endpoints`: require_service_token
+  - `nexus.llm_cache`: PromptCache
+  - `nexus.llm_rate_limiter`: LLMRateLimiter, get_llm_rate_limiter
+  - `nexus.llm_utils`: is_retryable_error
+  - `nexus.llm_verify`: verified_json_chat
+  - `nexus.longtask`: make_journal
+  - `nexus.media_tts`: TTSUnavailableError, cache_digest, synthesize_mp3
+  - `nexus.middleware_auth`: DEFAULT_PUBLIC_API_PREFIXES
+  - `nexus.middleware_base`: TokenCache
+  - `nexus.mountain`: MoutainClient, get_moutain_client
+  - `nexus.notify`: unread_status
+  - `nexus.notify_api`: friendly_task_failure, notify_task_result
+  - `nexus.rag_quality`: label_of
+  - `nexus.repository`: paginate, paginate_skip
+  - `nexus.response`: paginate_response
+  - `nexus.sanitize`: sanitize_text_stream
+  - `nexus.sqlite_migrate`: ensure_model_columns_sync
+  - `nexus.untrusted`: UNTRUSTED_CONTENT_RULE, sanitize_untrusted, wrap_untrusted
+  - `nexus.upload`: read_upload_with_limit, validate_upload
+  - `nexus.usage_ledger`: SessionSource, UsageLedgerRow, record_usage, record_usage_bills, record_usage_error, usage_day
+  - `nexus.user_auth`: create_user_auth, get_bearer_token
+  - `nexus.user_display`: mask_email, mask_phone, resolve_display_name
+  - `nexus.volc`: VolcArkClient, VolcArkError
+  - `nexus.wanxiang`: AssetGateway, get_asset_gateway, get_wanxiang_client, make_uploads_router
+  - `nexus.web_extract`: WebExtractError, fetch_page_text
+  - `nexus.web_search`: WebSearchService
+
+- **feat(gate)**: REL 发版门禁落位 scripts/s219_rel_surface_gate.py（ironman 同构独立体=S197 双源判例；基线=版本首钉父提交+版本锚定段检查+文件模块面提取）进 pytest tests/test_s219_rel_gate.py；公开面声明守底 tests/test_s219_declared_faces.py
+- **changelog**: 本文件立档（此前 nexus 发版无 CHANGELOG，1.202.1 及以前历史见 git log/pyproject）；自 1.203.0 起版本 bump 必随段立档（门禁机械防复发）
+- **quality**: pytest 基线 1725+1skip 对照全绿；根仓 census --gate 漂移基线 scripts/baselines/s219_drift_baseline.json 114 对分级在案

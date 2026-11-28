@@ -265,3 +265,5 @@ def register_probe_endpoints(
         return await run_probe(fresh=fresh)
 
     app.include_router(router)
+
+__all__ = ["LLM_TIMEOUT_S", "PROBE_TABLE", "SCHED_TICK_MAX_AGE_S"]

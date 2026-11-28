@@ -86,4 +86,5 @@ __all__ = [
     "send_notification", "send_receipt", "try_send", "send_email", "send_admin_email", "send_sms", "send_webhook_robot",
     "DEFAULT_TASK_FAILURE_RULES", "friendly_task_failure", "notify_task_result",
     "register_notify_proxy", "is_sent",
+    "unread_status",
 ]

@@ -388,3 +388,5 @@ class VolcArkClient:
             raise VolcArkError("豆包TTS 会话完成但无音频数据")
         await asyncio.to_thread(out_path.write_bytes, b"".join(audio))
         return ArkResult(provider="doubao", model=_TTS_RESOURCE_ID, cost_cents=1)
+
+__all__ = ["VolcArkClient", "VolcArkError"]

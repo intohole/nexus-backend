@@ -330,3 +330,5 @@ async def notify_task_result(
             app_id, ok, status, str(result)[:120],
         )
     return result
+
+__all__ = ["friendly_task_failure", "notify_task_result"]

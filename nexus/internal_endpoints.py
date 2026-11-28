@@ -162,3 +162,5 @@ def setup_health_check(
     registry.register("metrics_degraded", _metrics_degraded_check)
 
     register_internal_endpoints(app)
+
+__all__ = ["require_service_token"]

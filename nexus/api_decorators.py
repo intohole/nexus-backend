@@ -108,3 +108,5 @@ def handle_api_errors(operation_name: str = "operation") -> Callable[[Callable[.
         return preserve_resolved_signature(wrapper, func)
 
     return decorator
+
+__all__ = ["preserve_resolved_signature"]

@@ -272,3 +272,5 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             if key not in response.headers:
                 response.headers[key] = value
         return response
+
+__all__ = ["TokenCache"]

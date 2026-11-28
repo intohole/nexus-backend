@@ -323,3 +323,5 @@ def get_moutain_client() -> MountainClient:
 
 # 旧类名别名（过渡期保留）
 MoutainClient = MountainClient
+
+__all__ = ["MoutainClient", "get_moutain_client"]

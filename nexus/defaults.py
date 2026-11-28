@@ -16,3 +16,5 @@ BOOTSTRAP_SERVICE_URLS: dict[str, str] = {
     "userfeedback": "http://10.100.0.1:8100",
     "wanxiang": "http://10.100.0.4:8001",
 }
+
+__all__ = ["BOOTSTRAP_SERVICE_URLS"]

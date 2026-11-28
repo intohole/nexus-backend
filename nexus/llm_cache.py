@@ -63,3 +63,5 @@ def get_prompt_cache() -> PromptCache:
     if _cache is None:
         _cache = PromptCache()
     return _cache
+
+__all__ = ["PromptCache"]

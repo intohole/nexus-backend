@@ -338,3 +338,5 @@ def make_uploads_router(
         )
 
     return router
+
+__all__ = ["AssetGateway", "get_asset_gateway", "get_wanxiang_client", "make_uploads_router"]

@@ -315,3 +315,5 @@ class ServiceAuthMiddleware(BaseHTTPMiddleware):
             "invalid_user_token" if bearer else "missing_credential",
         )
         return JSONResponse(status_code=401, content={"detail": "Invalid service token"})
+
+__all__ = ["DEFAULT_PUBLIC_API_PREFIXES"]

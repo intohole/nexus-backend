@@ -129,3 +129,5 @@ class BackupShim:
             max_age_days=self.max_age_days,
             max_total_bytes=self.max_total_bytes,
         )
+
+__all__ = ["BackupShim"]

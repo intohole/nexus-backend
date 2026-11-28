@@ -128,3 +128,5 @@ async def synthesize_mp3(
     finally:
         raw_path.unlink(missing_ok=True)
     return final_path
+
+__all__ = ["TTSUnavailableError", "cache_digest", "synthesize_mp3"]

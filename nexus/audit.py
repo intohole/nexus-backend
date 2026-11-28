@@ -73,3 +73,5 @@ async def log_audit(
         _fail_count += 1
         logger.warning("审计上报失败 action=%s fail_count=%s: %s", action, _fail_count, exc)
         return False
+
+__all__ = ["log_audit"]

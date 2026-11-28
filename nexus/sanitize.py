@@ -132,3 +132,5 @@ def sanitize_platform_text(text: str) -> str:
     cleaned = re.sub(r" +", " ", cleaned)
     cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
     return cleaned.strip()
+
+__all__ = ["sanitize_text_stream"]

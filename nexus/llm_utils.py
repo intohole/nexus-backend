@@ -395,3 +395,5 @@ async def chat_json(
             attempt + 1, total, root_type.__name__, list_key,
         )
     return None
+
+__all__ = ["is_retryable_error"]

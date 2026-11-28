@@ -315,3 +315,5 @@ def parse_user_id(user_id: str | int) -> int:
         return int(user_id)
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail="Invalid user_id format") from exc
+
+__all__ = ["get_auth_deps", "get_current_user_full_normalized"]

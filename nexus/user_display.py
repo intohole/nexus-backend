@@ -62,3 +62,5 @@ def resolve_display_name(user: dict) -> str:
     if phone:
         return mask_phone(phone)
     return DEFAULT_DISPLAY_NAME
+
+__all__ = ["mask_email", "mask_phone", "resolve_display_name"]

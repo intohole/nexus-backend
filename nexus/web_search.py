@@ -132,3 +132,5 @@ class SpiderSearchResponse:
         self.results = results or []
         self.error = error
 
+
+__all__ = ["WebSearchService"]

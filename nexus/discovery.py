@@ -310,3 +310,5 @@ def reset_registry() -> None:
     """测试隔离用：丢弃单例与缓存态。"""
     global _registry
     _registry = None
+
+__all__ = ["get_registry"]

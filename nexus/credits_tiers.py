@@ -70,3 +70,5 @@ def resolve_model_tier(model: str) -> tuple[str, float]:
 def tier_label(model: str) -> str:
     tier, _ = resolve_model_tier(model)
     return {"premium": "旗舰模型", "lite": "轻量模型"}.get(tier, "标准模型")
+
+__all__ = ["DEFAULT_LITE_FACTOR", "DEFAULT_PREMIUM_FACTOR"]

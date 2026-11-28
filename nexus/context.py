@@ -35,3 +35,5 @@ def get_request_id() -> str:
 def get_user_id() -> str:
     return _user_id_var.get()
 
+
+__all__ = ["get_user_id", "set_request_context"]

@@ -272,3 +272,5 @@ async def run_tool_loop(
             return LoopOutcome(
                 state, steps, "repeat_limit", illegal, tool_uses, revised, elapsed_ms())
     return LoopOutcome(state, steps, "max_steps", illegal, tool_uses, revised, elapsed_ms())
+
+__all__ = ["LoopLimits", "LoopOutcome", "LoopStep", "LoopView", "parse_action"]

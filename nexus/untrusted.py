@@ -67,3 +67,5 @@ def wrap_untrusted(text: str, source: str = "") -> str:
     meta = f" | source={source}" if source else ""
     note = f" | flags={','.join(flags)}" if flags else ""
     return f"{head} BEGIN 信任级:不可信{meta}{note}\n{body}\n{head} END"
+
+__all__ = ["UNTRUSTED_CONTENT_RULE", "sanitize_untrusted", "wrap_untrusted"]

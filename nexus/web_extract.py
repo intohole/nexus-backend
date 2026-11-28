@@ -146,3 +146,5 @@ async def fetch_page_text(url: str) -> tuple[str, str]:
         raise WebExtractError("该链接不是网页（仅支持 HTML 页面）")
     html = resp.text[:MAX_HTML_BYTES]
     return extract_content(html, str(resp.url))
+
+__all__ = ["WebExtractError", "fetch_page_text"]

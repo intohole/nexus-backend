@@ -322,3 +322,5 @@ async def recover_interrupted(
             "(transient enum failure would erase all journals)"
         )
     return resumed, settled
+
+__all__ = ["make_journal"]

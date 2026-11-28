@@ -104,3 +104,5 @@ async def verified_json_chat(
     if raise_on_error:
         raise ValueError(f"LLM 输出未通过 {schema.__name__} 校验（含 {attempts} 次修复）：{err}")
     return {"raw_response": str(raw)}
+
+__all__ = ["verified_json_chat"]

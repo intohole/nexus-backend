@@ -201,3 +201,5 @@ def create_user_auth(
         get_current_user_id=get_current_user_id,
         ensure_local_user=ensure_local_user,
     )
+
+__all__ = ["create_user_auth", "get_bearer_token"]

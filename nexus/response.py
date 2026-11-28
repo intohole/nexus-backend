@@ -103,3 +103,5 @@ def spa_index_response(request: Request, index_path: str) -> HTMLResponse:
         inject = f'<script>window.PATH_PREFIX="{html_escape(prefix, quote=True)}"</script>'
         html = html.replace("</head>", inject + "</head>", 1)
     return HTMLResponse(content=html)
+
+__all__ = ["paginate_response"]

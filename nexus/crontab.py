@@ -252,3 +252,5 @@ class CronScheduler:
         job["next_run_at"] = next_run_at(str(job["expr"]), base=datetime.now(self._tz).replace(tzinfo=None), tz=self._tz)
         logger.info("crontab job %s fired, next run at %s", job_id, job["next_run_at"])
 
+
+__all__ = ["CronScheduler", "next_run_at"]

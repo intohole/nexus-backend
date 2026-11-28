@@ -338,3 +338,5 @@ def backup_cli(
     )
     print(json.dumps(report, ensure_ascii=False, indent=1) if args.json else report)
     return 0 if report.get("ok") else 1
+
+__all__ = ["backup_cli", "table_count"]

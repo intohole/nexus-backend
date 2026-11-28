@@ -43,6 +43,7 @@ __all__ = [
     "repair_citations",
     "strip_citations",
     "citation_pattern",
+    "label_of",
 ]
 
 
