@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.212.0] - 2026-12-01
+
+### r280 随版钉升级（nexus 侧零行为变化；ironman 0.36.0 harness 加固整包详录见 ironman CHANGELOG 0.36.0 段、docs/contracts.md §22 与 docs/rounds/middleware/rounds/r280.md）
+
+- **chore(deps)**: ironman-llm==0.35.0→0.36.0（naming 尾锚+合法名恒等+wire 纯函数/as_finish_reason 公开归一面/请求锚点保活 context_rescue/溢出识别器扩大陆系厂商/Claude 多 system 合并/观测旁路守卫/停滞指纹规范化/handoff 截断嗅探/Message.from_response 回传 reasoning_content/RunCensus+tool_arguments_invalid；公开面纯新增+四处行为修正见 ironman CHANGELOG 0.36.0 段升级指南）；双仓同批 push 纪律（nexus 门禁动态读 ironman pyproject）
+- **订正**: 1.211.0 段「1.210.0 发版后无段可登记」表述不准——vision 三名已由 e1826a5 登记在 1.210.0 段（r280 独立评审 R2 指出）
+
 ## [1.211.0] - 2026-12-01
 
 ### r279 随版钉升级（零行为变化；ironman 0.35.0 正确性收尾整包详录见 ironman docs/contracts.md §21 与 docs/rounds/middleware/rounds/r279.md）
