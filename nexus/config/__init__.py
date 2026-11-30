@@ -34,7 +34,7 @@ __all__ = [
     "DatabaseConfig", "CORSConfig", "UCConfig", "LionConfig", "LoggingConfig",
     "RateLimitConfig", "AuditConfig", "StaticFilesConfig", "NexusConfig",
     "resolve_env_string", "resolve_env_tree", "ConfigFactory", "get_settings",
-    "load_project_config", "YamlSectionSettings",
+    "load_project_config", "YamlSectionSettings", "deep_merge",
     "yaml_get", "yaml_secret", "yaml_int", "yaml_float", "yaml_bool",
     "run_config_preflight", "preflight_nexus_config", "PreflightReport",
     "PreflightFinding", "ConfigPreflightError",

@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.209.0] - 2026-11-30
+
+### r278 deep_merge 撤面翻案重声明（S219 gate 漂移清偿）
+
+- **fix(config)**: `deep_merge` 重回 `config.__all__` 声明面——1.207.0 撤面裁决前提证伪：S222 的「全工作区零跨仓 import」证据系根仓 grep 盲区（lessons #304 ugrep gitignore 机器陷阱），miniDeploy `app/core/config.py:25` 自 2026-10-01（a2a2d29）起活消费 `from nexus.config import deep_merge`；S219 对表器 gate 逮中「新增漂移未登记」（实为旧债出土）。声明面恢复=消费形态合法化，非新增能力。
+
+## [1.208.0] - 2026-11-30
+
+### S227 静态分析与分层执法整包·刀3（offpeak-40372da9，欠账补录）
+
+- **feat**: PEP 561 类型化——`py.typed` marker+package-data 配置（nexus 库仓类型化门面，ironman-llm==0.33.0 随版）；刀1 F821 门挂载（nexus/scripts/tests 扫描面）。
+
 ## [1.207.0] - 2026-11-29
 
 ### S222 CF3 启动期配置预检显影原语（offpeak-58d8ed38·S221 供料 CF 族直兑）
