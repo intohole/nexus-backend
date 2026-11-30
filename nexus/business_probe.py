@@ -42,7 +42,7 @@ from nexus.probe_checks import (
     _standard_llm_check,
     make_integrity_check,
 )
-from nexus.probe_checks import (
+from nexus.probe_checks import (  # noqa: F401
     probe_scheduler as probe_scheduler,
 )
 from nexus.probe_extras import merge_last_send_evidence

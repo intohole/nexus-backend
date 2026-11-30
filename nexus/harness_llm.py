@@ -44,7 +44,7 @@ def gateway_executor(app_name: str) -> LLMExecutor:
         # r270 刀8 顺刀（挑刺席裁定随刀8② 同族）：agent/harness 第六缝熔断+outcome
         # 接线——旧行为 credits 有账但零熔断零指标（同 provider 宕机时 agent loop 裸打）。
         # 键空间=默认通道（llm_provider_key(None)，与模块级 chat(llm=None) 同通道同熔断语义）。
-        from nexus.circuit_breaker import CircuitBreakerOpenError, get_llm_circuit, llm_provider_key, record_llm_outcome
+        from nexus.circuit_breaker import get_llm_circuit, llm_provider_key, record_llm_outcome
         from ironman._facade import _execute
 
         circuit = get_llm_circuit(llm_provider_key(None))

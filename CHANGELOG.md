@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.213.0] - 2026-12-01
+
+### S231 静态门收编+ironman 0.37.0 钉版
+
+- 静态 lint 门 F401 断言挂载（tests/test_static_lint_gate.py 双断言·根仓原语单源 find_unused_imports）。
+- 死 import 清偿 7 处：llm_utils 五处 `X as X` 兼容桥+business_probe probe_scheduler 桥补行级 noqa（消费方实锚=tests/test_llm_verify.py:9+utils/convert.py+suki app/api/probe.py——活桥非死码）；harness_llm.py CircuitBreakerOpenError 真死删名（异常传播不需 import）。
+- ironman-llm 钉版 0.36.0→0.37.0（S231 resume/fork 配对修复+停滞观测指纹三元组，全舰队 ReAct 环受益）。
+- 测试：1639 绿+门 2；零公开面变化。
+
 ## [1.212.0] - 2026-12-01
 
 ### r280 随版钉升级（nexus 侧零行为变化；ironman 0.36.0 harness 加固整包详录见 ironman CHANGELOG 0.36.0 段、docs/contracts.md §22 与 docs/rounds/middleware/rounds/r280.md）
