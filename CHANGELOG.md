@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.211.0] - 2026-12-01
+
+### r279 随版钉升级（零行为变化；ironman 0.35.0 正确性收尾整包详录见 ironman docs/contracts.md §21 与 docs/rounds/middleware/rounds/r279.md）
+
+- **feat(vision)**: vision_profiles 公开面补登记（并行窗 e1826a5 deepseek-flash 单图 1024 token 上限预处理：MODEL_VISION_TOKEN_CAPS/plan_for_model/token_cap_for 三名，1.210.0 发版后落地无段可登记，随本段补录）
+- **chore(deps)**: ironman-llm==0.34.0→0.35.0（工具名 wire 合法化原语/retry 重放预算记账/lifecycle transient/executor 事件复活/四族停因档/clone 槽隔离/fork recheck 等 14 刀；公开面纯新增+四处行为修正见 ironman CHANGELOG 0.35.0 段升级指南）；双仓同批 push 纪律（nexus 门禁动态读 ironman pyproject）
+
 ## [1.210.0] - 2026-11-30
 
 ### S228 随版——ironman-llm 0.34.0 依赖钉升级（详录见 offpeak/rounds/2026-11-30-s228-ironman-exemption-buyout.md）
