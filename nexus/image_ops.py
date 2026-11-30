@@ -41,8 +41,8 @@ def _target_size(width: int, height: int, max_side: int, target_tokens: int) -> 
         estimated = estimate_tokens(out_w, out_h)
         if estimated > target_tokens:
             factor = math.sqrt(target_tokens / estimated)
-            out_w = max(1, round(out_w * factor))
-            out_h = max(1, round(out_h * factor))
+            out_w = max(1, int(out_w * factor))
+            out_h = max(1, int(out_h * factor))
     return out_w, out_h
 
 

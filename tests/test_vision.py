@@ -367,3 +367,31 @@ async def test_recognize_reraises_credits_error():
     with pytest.raises(CreditsInsufficientError):
         await service.recognize("图里是什么", images=["data:image/png;base64,AAAA"])
     assert calls["n"] == 1, f"欠费仍烧满升档链：{calls['n']} 次调用"
+
+
+def test_plan_for_model_caps_deepseek_vision_tokens():
+    from nexus.vision_profiles import plan_for, plan_for_model, token_cap_for
+
+    assert token_cap_for("deepseek-flash") == 1024
+    assert token_cap_for("DeepSeek-Flash-1017") == 1024
+    assert token_cap_for("glm-4.6v-flash") is None
+    assert plan_for_model("ocr", "deepseek-flash").target_tokens == 1024
+    assert plan_for_model("ocr", "glm-4.6v-flash") == plan_for("ocr")
+    assert plan_for_model("quick", "deepseek-flash").target_tokens == plan_for("quick").target_tokens
+
+
+def test_prepare_data_url_respects_model_token_cap():
+    import base64
+    import io
+
+    from PIL import Image
+
+    from nexus.image_ops import prepare_data_url
+    from nexus.vision_profiles import plan_for_model
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (2600, 1300), (240, 240, 240)).save(buffer, format="PNG")
+    original = "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+    plan = plan_for_model("ocr", "deepseek-flash")
+    _, meta = prepare_data_url(original, max_side=plan.max_side, target_tokens=plan.target_tokens)
+    assert meta.est_tokens <= 1024

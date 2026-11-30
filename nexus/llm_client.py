@@ -14,7 +14,7 @@ from nexus.llm_verify import REPAIR_BUDGET_MAX as _BUDGET_RETRY_MAX
 from nexus.llm_verify import REPAIR_BUDGET_MIN as _BUDGET_RETRY_MIN
 from nexus.llm_verify import verified_json_chat
 from nexus.vision_cache import VisionCache, build_key, get_vision_cache
-from nexus.vision_profiles import detail_for, plan_for, resolve_profile
+from nexus.vision_profiles import detail_for, plan_for_model, resolve_profile
 
 logger = logging.getLogger("nexus.llm_client")
 
@@ -241,9 +241,9 @@ class LLMJsonClient:
         单源，修复轮重挂画面上下文）；schema 校验通过才写 vision 缓存（坏输出不落缓存）。
         """
         resolved_profile = resolve_profile(profile)
-        plan = plan_for(resolved_profile)
-        detail = detail_for(resolved_profile, image_detail)
         effective_model = model if model is not None else (self._model or "auto")
+        plan = plan_for_model(resolved_profile, str(effective_model))
+        detail = detail_for(resolved_profile, image_detail)
         cache_key = build_key(
             profile=resolved_profile,
             detail=detail,

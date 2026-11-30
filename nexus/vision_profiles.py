@@ -40,6 +40,8 @@ _ALIASES: dict[str, str] = {
     "thumbnail": "quick",
 }
 
+MODEL_VISION_TOKEN_CAPS: dict[str, int] = {"deepseek-flash": 1024}
+
 
 def resolve_profile(profile: str | None) -> str:
     key = str(profile or "").strip().lower()
@@ -51,6 +53,22 @@ def plan_for(profile: str | None) -> VisionPlan:
     return _PLANS[resolve_profile(profile)]
 
 
+def token_cap_for(model: str | None) -> int | None:
+    key = str(model or "").strip().lower()
+    for prefix, cap in MODEL_VISION_TOKEN_CAPS.items():
+        if key.startswith(prefix):
+            return cap
+    return None
+
+
+def plan_for_model(profile: str | None, model: str | None) -> VisionPlan:
+    plan = plan_for(profile)
+    cap = token_cap_for(model)
+    if cap is None or plan.target_tokens <= cap:
+        return plan
+    return VisionPlan(detail=plan.detail, max_side=plan.max_side, target_tokens=cap)
+
+
 def detail_for(profile: str | None, explicit: str | None = None) -> str:
     if explicit:
         return str(explicit).strip().lower()
@@ -58,9 +76,12 @@ def detail_for(profile: str | None, explicit: str | None = None) -> str:
 
 
 __all__ = [
+    "MODEL_VISION_TOKEN_CAPS",
     "VisionProfile",
     "VisionPlan",
     "detail_for",
     "plan_for",
+    "plan_for_model",
     "resolve_profile",
+    "token_cap_for",
 ]

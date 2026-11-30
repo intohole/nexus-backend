@@ -202,7 +202,7 @@ async def test_ask_json_multimodal_schema_repair_and_clean_cache(monkeypatch):
     FakeSvc._chat = fake_chat
     monkeypatch.setattr(llm_client_mod, "get_llm_service", lambda: FakeSvc)
     monkeypatch.setattr(llm_client_mod, "resolve_profile", lambda p: p)
-    monkeypatch.setattr(llm_client_mod, "plan_for", lambda prof: type("P", (), {"max_side": 1024, "target_tokens": 800})())
+    monkeypatch.setattr(llm_client_mod, "plan_for_model", lambda prof, model: type("P", (), {"max_side": 1024, "target_tokens": 800})())
     monkeypatch.setattr(llm_client_mod, "detail_for", lambda prof, d: "low")
     monkeypatch.setattr(
         llm_client_mod, "prepare_data_url",

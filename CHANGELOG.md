@@ -6,6 +6,9 @@
 - **chore(deps)**: `ironman-llm==0.33.0` → `==0.34.0`（S228 类型豁免收编整包：62 文件 mypy 豁免全退役+真雷三件修复+_core.coerce 五原语+KernelMemoryBackend Protocol；消费面零 breaking——公开面纯新增 6 项见其 CHANGELOG 段）
 - **quality**: mypy 全检 0 红维持；pytest 对照基线零新增红
 
+### deepseek 视觉 token cap（多模态四坑整改）
+- **feat(vision_profiles)**: 新增 `MODEL_VISION_TOKEN_CAPS`、`token_cap_for`、`plan_for_model`——deepseek-flash 单图上游 1024 token 上限驱动预处理 target 与 `vision_meta.est_image_tokens`；其余模型档位不变。
+
 ## [1.209.0] - 2026-11-30
 
 ### r278 deep_merge 撤面翻案重声明（S219 gate 漂移清偿）

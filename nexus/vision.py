@@ -20,7 +20,7 @@ from nexus.image_ops import ImageMeta, prepare_data_url
 from nexus.llm_config import resolve_app_name
 from nexus.llm_json import parse_llm_json
 from nexus.vision_cache import VisionCache, build_key, get_vision_cache
-from nexus.vision_profiles import detail_for, plan_for, resolve_profile
+from nexus.vision_profiles import detail_for, plan_for_model, resolve_profile
 
 logger = logging.getLogger(__name__)
 
@@ -143,9 +143,9 @@ class VisionService(_GatewayServiceBase):
         return urls
 
     def _prepare_images(
-        self, image_urls: list[str], profile: str
+        self, image_urls: list[str], profile: str, model: str
     ) -> tuple[list[str], list[ImageMeta]]:
-        plan = plan_for(profile)
+        plan = plan_for_model(profile, model)
         prepared: list[str] = []
         metas: list[ImageMeta] = []
         for url in image_urls:
@@ -208,7 +208,7 @@ class VisionService(_GatewayServiceBase):
             if cached is not None:
                 return cached
         await _vision_preflight(effective_model)
-        prepared_urls, metas = self._prepare_images(image_urls, resolved_profile)
+        prepared_urls, metas = self._prepare_images(image_urls, resolved_profile, effective_model)
         # r112 前缀缓存友好（cache-buster 破坏因子⑦多模态字节漂移的对治半边）：稳定文本
         # 指令前置、动态截图后置——system+文本段构成可命中前缀，图后不再有字节
         content: list[dict[str, object]] = [{"type": "text", "text": prompt}]
