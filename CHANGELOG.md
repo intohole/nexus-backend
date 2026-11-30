@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.210.0] - 2026-11-30
+
+### S228 随版——ironman-llm 0.34.0 依赖钉升级（详录见 offpeak/rounds/2026-11-30-s228-ironman-exemption-buyout.md）
+- **chore(deps)**: `ironman-llm==0.33.0` → `==0.34.0`（S228 类型豁免收编整包：62 文件 mypy 豁免全退役+真雷三件修复+_core.coerce 五原语+KernelMemoryBackend Protocol；消费面零 breaking——公开面纯新增 6 项见其 CHANGELOG 段）
+- **quality**: mypy 全检 0 红维持；pytest 对照基线零新增红
+
 ## [1.209.0] - 2026-11-30
 
 ### r278 deep_merge 撤面翻案重声明（S219 gate 漂移清偿）
