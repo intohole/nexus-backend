@@ -18,7 +18,13 @@ DEFAULT_TOKEN_BUDGET: int = 2500
 
 
 def estimate_tokens(text: str) -> int:
-    """CJK感知的token粗估：中文按字、英文按词、数字/符号按字符。"""
+    """CJK感知的token粗估：中文按字、英文按词、数字/符号按字符。
+
+    口径豁免登记（r149 F-7 复审席）：本估算器与 ironman 契约 1 单源
+    （ironman.memory.base.estimate_text_tokens）分叉是有意豁免——消费域=历史窗口
+    裁剪的相对量比较（同器自洽即可），非预算判定/计费面；换算关系 CJK 侧两者同为
+    1 字/token，拉丁/符号口径不同。禁把本函数用于预算判定，禁与契约 1 互相对齐。
+    """
     if not text:
         return 0
     cjk = len(CJK_RE.findall(text))
@@ -69,9 +75,10 @@ def compact_history(
     超限边界=量子对齐（q=max(2, max_turns//2)）：head=q·floor((n-max_turns)/q)，
     饱和区 miss 频率=每 q 轮一次（cap6→每 3 轮/cap8→每 4 轮；旧形态=每轮必 miss），
     未超 max_turns 区间逐字节追加式零 miss。软帽过冲有界（≤max_turns+q-1 轮）。
-    token 门在边界裁剪后兜底砍半收敛；floor=单轮组仍超预算 → 返回 []（对齐旧
-    语义：最新一条放不下=历史全弃）。首条恒为 user 行（旧 docstring 声称但未
-    实现，本版实现并守底）。
+    token 门同样量子步进（r149 F-2 复审席：即时总量重算的砍半在 token 饱和域每轮
+    滑头——head 沿 q 的倍数推进至 token 门收敛，切点恒落量子边界）；floor=单轮组
+    仍超预算 → 返回 []（对齐旧语义：最新一条放不下=历史全弃）。首条恒为 user 行
+    （旧 docstring 声称但未实现，本版实现并守底）。
     """
     if not history:
         return history
@@ -80,9 +87,9 @@ def compact_history(
     quantum = max(2, max_turns // 2)
     n = len(groups)
     head = quantum * ((n - max_turns) // quantum) if n > max_turns else 0
+    while head + quantum <= n and _groups_tokens(groups[head:]) > budget:
+        head += quantum
     kept = groups[head:]
-    while len(kept) > 1 and _groups_tokens(kept) > budget:
-        kept = kept[len(kept) // 2:]
     if not kept or _groups_tokens(kept) > budget:
         return []
     return [msg for group in kept for msg in group]

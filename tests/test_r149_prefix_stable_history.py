@@ -112,3 +112,31 @@ def test_halving_keeps_latest_turns():
     kept = compact_history(history, max_turns=4, max_tokens=200)
     assert kept[-1]["content"].startswith("回答11")
     assert any(str(r["content"]).startswith("问题11") for r in kept)
+
+
+def test_token_gate_quantum_aligned_in_saturated_regime():
+    """F-3（复审席 P2）：token 门量子步进——token 饱和域头部移动每 q 轮至多一次
+    （旧砍半形态=即时总量重算每轮滑头，K-01 病灶在 token 域复发）。"""
+    def _big_turn(i: int) -> list[dict[str, str]]:
+        return [
+            {"role": "user", "content": f"问题{i}" + "内容" * 150},
+            {"role": "assistant", "content": f"回答{i}" + "内容" * 150},
+        ]
+
+    prev_head: str | None = None
+    moves = 0
+    nonempty = 0
+    for n in range(1, 17):
+        history: list[dict[str, str]] = []
+        for i in range(n):
+            history.extend(_big_turn(i))
+        kept = compact_history(history, max_turns=6, max_tokens=2200)
+        if not kept:
+            continue
+        nonempty += 1
+        head = str(kept[0]["content"])
+        if prev_head is not None and head != prev_head:
+            moves += 1
+        prev_head = head
+    assert nonempty >= 3, "测试自证：饱和域应多为非空窗"
+    assert moves <= nonempty // 3, "token 门切点未落量子边界（每轮滑头=F-3 病灶复发）"
