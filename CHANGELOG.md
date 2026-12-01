@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.218.0] - 2026-12-01
+
+### r152 随版：ironman-llm 0.41.0→0.42.0 钉版 bump（详录 docs/rounds/harness/rounds/r152.md）
+
+- **chore(deps) ironman-llm==0.42.0 钉版随批**：r152 查漏补缺第八轮整包——缝面 never-reject 收口（clone 入 try+BaseException 拍平+取消窗诊断捕获，ADR §5 never-reject 义务兑现）/planner 预算帽逃逸根治（budget 终态+跳过终答综合，舰队零消费半径 0）/reflect 双槽消费补齐（wire is_error/pin）/PRICING_TABLE 对表 pm 正典（cache 10×/2× 高估+doubao 1.25×+volc 点号键根治，ironman 侧预算帽估算下降=对齐网关真账）/isolated 冲突 fail-loud/vision mime 白名单自洽+优胜劣汰四件。nexus 消费面零改动（build_agent_harness/spawn 双族签名零变化，金样门 test_r260_kernel_equivalence 零漂移预期保持；1648 绿 1 skip 实测=ironman 0.42.0 editable 下零回归）。
+
 ## [1.217.0] - 2026-12-01
 
 ### r151 随行：D1 probe 档两层声明断层收口+ironman-llm 0.41.0 钉版（详录 docs/rounds/harness/rounds/r151.md）
