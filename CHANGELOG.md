@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.219.0] - 2026-12-01
+
+- **chore(deps)**：钉版 ironman-llm 0.42.0→0.43.0（r153 查漏补缺第九轮随批——契约 9 checkpoint 逐家族+所有权/契约 48 工具参数 schema 校验门/契约 49 缓存命中记账归一/契约 50 session format_version/StopReason+format_errors/计价 abab6.5s-chat 键；nexus 侧零 API 变更消费面=纯钉版随批，详见 ironman r153 台账）。
+
 ## [1.218.0] - 2026-12-01
 
 ### r152 随版：ironman-llm 0.41.0→0.42.0 钉版 bump（详录 docs/rounds/harness/rounds/r152.md）
