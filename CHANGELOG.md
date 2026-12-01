@@ -1,6 +1,14 @@
 # Changelog
 
+## [1.217.0] - 2026-12-01
+
+### r151 随行：D1 probe 档两层声明断层收口+ironman-llm 0.41.0 钉版（详录 docs/rounds/harness/rounds/r151.md）
+
+- **fix(llm_budget) D1 probe 档登记**：TASK_NEUTRAL_VALUES 补 "probe"（带据注释）——nexus/llm_probes.py:87 探针链 task_type=probe 原走 unregistered warning 路径（TASK_KNOWN_VALUES 三集合均无），而网关 TASK_TYPE_THINKING_DISABLED 已含 probe 且注释声称「nexus llm_budget 已声明 thinking=False 的档」为假；登记后 canonicalize 零告警实测；网关注释「nexus 已声明 thinking=False 的档」对 probe 仍半句失真（probe 中性档无 thinking 声明，网关注入=唯一执法点）——promptManager 侧措辞降格挂账（终审 R6）。
+- **chore(deps) ironman-llm 0.40.0→0.41.0 钉版随批**：r151 诚实化除雷整包（P0 打包雷 fastapi TYPE_CHECKING 化/缝面 timeout_s 消费/prompt 解析单咽喉+无 sink 契约缺口修复/禁 Any 归零/环境面诚实化——金样门 test_r260_kernel_equivalence 零漂移预期保持）。1.216.0 段欠账补记：r150 随行=ironman-llm==0.40.0 钉版 bump（金样门 5/5 零漂移）。
+
 ## [1.215.0] - 2026-12-01
+
 
 ### r149 B1 首接随行：薄壳激活件+K-01 前缀稳定裁剪+零消费退役（完整陪审团修后放行 R1-R11）
 

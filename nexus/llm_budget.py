@@ -113,6 +113,14 @@ TASK_NEUTRAL_VALUES: frozenset[str] = frozenset({
     # 不挂档（调用面显式 max_tokens 自管），网关 TASK_TYPE_PREFERRED_PROVIDERS["reasoning"]
     # 意图路由键保留生效。
     "reasoning",
+    # 平台探针档（r151 D1 收口，终审 R6 措辞降格）：nexus/llm_probes.py 探针链
+    # task_type=probe 直传，原不在 canonical 词表=每次探针走 unregistered warning
+    # 路径；本行登记兑现「canonical 已声明/可见」半句。probe 为中性档无 TaskBudget
+    # （thinking=False 声明载体=预算档字段，probe 不挂档）——网关
+    # THINKING_DISABLED 含 probe（provider_constants.py:361）是 probe 思考关档的
+    # 唯一执法点；网关注释「nexus 已声明 thinking=False」对 probe 半句失真=登记
+    # promptManager 措辞残粒（r151 台账）。
+    "probe",
 })
 
 TASK_KNOWN_VALUES: frozenset[str] = (
