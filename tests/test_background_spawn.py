@@ -78,20 +78,19 @@ async def test_running_tasks_snapshot_and_drain_clears_registry():
 
 
 @pytest.mark.asyncio
-async def test_periodic_immediate_first_tick_and_registry():
-    from nexus import periodic_background_tasks
+async def test_periodic_immediate_first_tick():
+    # r149 优胜劣汰：periodic_background_tasks 快照访问器删除（全舰队零消费，
+    # docstring 设想的健康检查/关停收尾从未接线）；在册防 GC 由 spawn_periodic
+    # 内部 callback 语义自证，本用例保留 immediate 首拍+取消终态断言
     ticks = []
     async def tick():
         ticks.append(1)
     t = spawn_periodic(tick, 0.05, name="p-immediate")
     await asyncio.sleep(0.01)
     assert ticks, "immediate=True 必须启动即首拍"
-    assert periodic_background_tasks(), "运行中的周期任务必须在册（防 GC+观测面）"
     t.cancel()
     with pytest.raises(asyncio.CancelledError):
         await t
-    await asyncio.sleep(0)
-    assert periodic_background_tasks() == [], "取消后必须出册"
 
 
 @pytest.mark.asyncio

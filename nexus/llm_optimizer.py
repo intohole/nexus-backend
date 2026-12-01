@@ -40,25 +40,52 @@ def trim_context(text: str, max_tokens: int = DEFAULT_TOKEN_BUDGET) -> str:
     return head + marker + tail
 
 
+def _history_turn_groups(history: list[dict[str, str]]) -> list[list[dict[str, str]]]:
+    """按 user 行切轮组：user 起新组、后续 assistant 并入；开头孤儿 assistant 行丢弃
+    （无 user 语境，输出首条恒 user）。"""
+    groups: list[list[dict[str, str]]] = []
+    for msg in history:
+        if str(msg.get("role", "")) == "user":
+            groups.append([msg])
+        elif groups:
+            groups[-1].append(msg)
+    return groups
+
+
+def _groups_tokens(groups: list[list[dict[str, str]]]) -> int:
+    return sum(estimate_tokens(str(m.get("content", ""))) for group in groups for m in group)
+
+
 def compact_history(
     history: list[dict[str, str]],
     max_turns: int = 6,
     max_tokens: int = DEFAULT_TOKEN_BUDGET,
 ) -> list[dict[str, str]]:
-    """预算内保留最近轮次：先按轮数裁剪，再按token预算裁剪，保证首条为user开头。"""
+    """前缀稳定裁剪（r149 K-01，ironman llms.txt 缓存规则④「优先砍半或成簇淘汰，
+    不逐轮滑一格」直兑）。
+
+    追加式保留全部历史直至超限——相邻请求 wire 前缀逐字节稳定（DeepSeek 前缀缓存
+    从 token 0 全 miss 的 K-01 病灶根修，r280 实锚「相邻轮公共前缀 0/12 行」）。
+    超限边界=量子对齐（q=max(2, max_turns//2)）：head=q·floor((n-max_turns)/q)，
+    饱和区 miss 频率=每 q 轮一次（cap6→每 3 轮/cap8→每 4 轮；旧形态=每轮必 miss），
+    未超 max_turns 区间逐字节追加式零 miss。软帽过冲有界（≤max_turns+q-1 轮）。
+    token 门在边界裁剪后兜底砍半收敛；floor=单轮组仍超预算 → 返回 []（对齐旧
+    语义：最新一条放不下=历史全弃）。首条恒为 user 行（旧 docstring 声称但未
+    实现，本版实现并守底）。
+    """
     if not history:
         return history
-    recent = history[-max_turns * 2:]
-    kept: list[dict[str, str]] = []
     budget = max(max_tokens, 64)
-    for msg in reversed(recent):
-        cost = estimate_tokens(str(msg.get("content", "")))
-        if sum(estimate_tokens(str(m.get("content", ""))) for m in kept) + cost <= budget:
-            kept.append(msg)
-        else:
-            break
-    kept.reverse()
-    return kept
+    groups = _history_turn_groups(history)
+    quantum = max(2, max_turns // 2)
+    n = len(groups)
+    head = quantum * ((n - max_turns) // quantum) if n > max_turns else 0
+    kept = groups[head:]
+    while len(kept) > 1 and _groups_tokens(kept) > budget:
+        kept = kept[len(kept) // 2:]
+    if not kept or _groups_tokens(kept) > budget:
+        return []
+    return [msg for group in kept for msg in group]
 
 
 def _slice_by_budget(text: str, budget: int, from_start: bool) -> str:

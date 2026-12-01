@@ -122,7 +122,3 @@ def spawn_periodic(
     task.add_done_callback(_done)
     return task
 
-
-def periodic_background_tasks() -> list:
-    """在跑的周期任务句柄快照（健康检查/关停收尾/测试断言用）。"""
-    return [t for t in _PERIODIC_TASKS if not t.done()]

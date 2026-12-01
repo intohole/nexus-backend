@@ -68,6 +68,7 @@ class AgentHarness(KernelHarness):
         evolution: SkillEvolutionReview | None = None,
         lifecycle: PromptLifecycle | None = None,
         llm_executor: LLMExecutor | None = None,
+        memory_placement: str = "system",
     ) -> None:
         super().__init__(
             profile=profile,
@@ -86,6 +87,7 @@ class AgentHarness(KernelHarness):
             memory_payload_renderer=make_budgeted_payload_renderer(
                 memory_backend.budget if memory_backend is not None else None
             ),
+            memory_placement=memory_placement,
         )
         self._nexus_registry = registry
 
@@ -197,6 +199,9 @@ class AgentHarness(KernelHarness):
         tools: ToolRegistry | None = None,
         max_steps: int = 10,
         extra_sections: Sequence[PromptSection] = (),
+        inject_memory: bool | None = None,
+        hooks: Sequence[object] | None = None,
+        config_overrides: dict[str, object] | None = None,
     ):
         return await super().spawn_react(
             name=name,
@@ -204,7 +209,9 @@ class AgentHarness(KernelHarness):
             tools=tools,
             max_steps=max_steps,
             extra_sections=extra_sections,
-            inject_memory=self.memory_injection_enabled(),
+            inject_memory=self.memory_injection_enabled() if inject_memory is None else inject_memory,
+            hooks=hooks,
+            config_overrides=config_overrides,
         )
 
     async def spawn_super(
@@ -212,12 +219,17 @@ class AgentHarness(KernelHarness):
         name: str = "super_agent",
         system_prompt: str | None = None,
         extra_sections: Sequence[PromptSection] = (),
+        inject_memory: bool | None = None,
+        hooks: Sequence[object] | None = None,
+        config_overrides: dict[str, object] | None = None,
     ):
         return await super().spawn_super(
             name=name,
             system_prompt=system_prompt,
             extra_sections=extra_sections,
-            inject_memory=self.memory_injection_enabled(),
+            inject_memory=self.memory_injection_enabled() if inject_memory is None else inject_memory,
+            hooks=hooks,
+            config_overrides=config_overrides,
         )
 
     async def _build_spawn_prompt(self, extra_sections: Sequence[PromptSection] = ()) -> str:
@@ -235,8 +247,17 @@ def build_agent_harness(
     evolution: SkillEvolutionReview | None = None,
     lifecycle: PromptLifecycle | None = None,
     llm_executor: LLMExecutor | None = None,
+    overflow: str = "truncate",
+    memory_placement: str = "system",
 ) -> AgentHarness:
-    """薄壳组装：nexus 业务件（SkillRegistry/catalog）+kernel 基座件（构造序与 r259 逐行同形）。"""
+    """薄壳组装：nexus 业务件（SkillRegistry/catalog）+kernel 基座件（构造序与 r259 逐行同形）。
+
+    r149 B1 首接随行激活件（契约 21/23 的薄壳透传缝）：overflow 直达 ContextAssembler
+    （fail_query=装配尽力后仍超预算抛 BudgetExceededError 拒答，禁静默截断）；
+    memory_placement 直达 kernel（user_tail 档 memory 段退出 system，消费缝=
+    KernelHarness.build_memory_user_tail）。二参默认=逐字节零漂移（金样门守底）。
+    SUMMARY 激活形态=summarizer=StructuredSummarizer(llm_call=summary_llm_from_gateway(app))。
+    """
     skill_registry = registry or SkillRegistry(
         [SkillDirSpec(path=directory, source=profile.app_name) for directory in profile.skill_dirs]
     )
@@ -269,6 +290,7 @@ def build_agent_harness(
             reserve_tokens=profile.reserve_tokens,
             keep_recent_tokens=profile.keep_recent_tokens,
             max_tool_result_chars=profile.max_tool_result_chars,
+            overflow=overflow,
         ),
         memory=memory,
         catalog=catalog,
@@ -280,4 +302,5 @@ def build_agent_harness(
         evolution=evolution,
         lifecycle=lifecycle,
         llm_executor=llm_executor,
+        memory_placement=memory_placement,
     )

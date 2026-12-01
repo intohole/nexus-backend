@@ -174,7 +174,6 @@ _REEXPORTS: dict[str, str] = {
     "jsonable": "nexus.utils",
     "loads_or": "nexus.utils",
     "pending_background_tasks": "nexus.utils",
-    "periodic_background_tasks": "nexus.utils",
     "resolve_cors_origins": "nexus.utils",
     "safe_bool": "nexus.utils",
     "safe_float": "nexus.utils",

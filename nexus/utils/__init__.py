@@ -2,7 +2,6 @@
 from nexus.utils.background import (  # noqa: F401
     drain_background_tasks,
     pending_background_tasks,
-    periodic_background_tasks,
     running_background_tasks,
     spawn_background,
     spawn_periodic,
@@ -39,5 +38,4 @@ __all__ = [
     "pending_background_tasks",
     "drain_background_tasks",
     "spawn_periodic",
-    "periodic_background_tasks",
 ]
