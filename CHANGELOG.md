@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.220.1] - 2026-12-02
+
+- **chore(deps)**：钉版 ironman-llm 0.44.0→0.44.1（r155 账本整体化：记账上收 LLM 唯一咽喉覆盖全家族；nexus 消费面零变更）。
+
 ## [1.220.0] - 2026-12-02
 
 - **fix(harness)**：`nexus.harness.parse_action` 对非 dict 载荷抛 ValueError（"action payload must be object"）走 illegal 计数——旧形态 `data.get` AttributeError 越过 `except ValueError` 直接击穿 `run_tool_loop`，steps/history/LoopOutcome 全丢。守底 +2（parse 拒绝/循环归 illegal）。
