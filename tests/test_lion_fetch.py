@@ -106,7 +106,7 @@ def test_headers_env_first_static_token(monkeypatch):
         return headers
 
     headers = asyncio.run(_main())
-    assert headers == {"Authorization": "Bearer cluster-static-token"}
+    assert headers == {"X-Config-Client": "sdk", "Authorization": "Bearer cluster-static-token"}
     assert calls == []
 
 
@@ -125,7 +125,7 @@ def test_headers_lion_token_precedence(monkeypatch):
         async with client_mod.LionSDK(base_url="http://lion-test:9527") as lion:
             return await lion._headers()
 
-    assert asyncio.run(_main()) == {"Authorization": "Bearer lion-explicit"}
+    assert asyncio.run(_main()) == {"X-Config-Client": "sdk", "Authorization": "Bearer lion-explicit"}
 
 
 def test_headers_falls_to_uc_jwt_when_env_absent(monkeypatch):
@@ -143,7 +143,7 @@ def test_headers_falls_to_uc_jwt_when_env_absent(monkeypatch):
         async with client_mod.LionSDK(base_url="http://lion-test:9527") as lion:
             return await lion._headers()
 
-    assert asyncio.run(_main()) == {"Authorization": "Bearer uc-minted-jwt"}
+    assert asyncio.run(_main()) == {"X-Config-Client": "sdk", "Authorization": "Bearer uc-minted-jwt"}
 
 
 def test_headers_empty_when_all_sources_absent(monkeypatch):
@@ -160,4 +160,4 @@ def test_headers_empty_when_all_sources_absent(monkeypatch):
         async with client_mod.LionSDK(base_url="http://lion-test:9527") as lion:
             return await lion._headers()
 
-    assert asyncio.run(_main()) == {}
+    assert asyncio.run(_main()) == {"X-Config-Client": "sdk"}

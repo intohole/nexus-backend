@@ -22,6 +22,7 @@ class LionConfigError(RuntimeError):
 
 # P0: 配置热更新 - 降低缓存 TTL（300s → 60s），让用户改完配置 60s 内生效
 _CACHE_TTL: int = 60
+_USAGE_FLUSH_INTERVAL: float = 300.0
 
 
 class _ReentrantAsyncLock:
@@ -68,6 +69,8 @@ class LionIntegration:
         self._last_good: dict[str, dict[str, object]] = {}
         self._lock: "_ReentrantAsyncLock" = _ReentrantAsyncLock()
         self._lion_sdk: Optional["LionSDK"] = None
+        self._usage: dict[str, int] = {}
+        self._usage_task: Optional[asyncio.Task[None]] = None
 
     def _get_lion_sdk(self) -> "LionSDK":
         """惰性创建共享 LionSDK：连接池跨 fetch 复用，避免每次拉配置重建 TCP 连接。"""
@@ -88,9 +91,46 @@ class LionIntegration:
 
     async def aclose(self) -> None:
         """关闭共享连接池（应用 shutdown 时调用）；下次 fetch 自动重建。"""
+        if self._usage_task is not None:
+            self._usage_task.cancel()
+            self._usage_task = None
         if self._lion_sdk is not None:
             await self._lion_sdk.close()
             self._lion_sdk = None
+
+    def _record_usage(self, key: str) -> None:
+        self._usage[key] = self._usage.get(key, 0) + 1
+        if self._usage_task is None or self._usage_task.done():
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                return
+            self._usage_task = loop.create_task(self._usage_loop())
+
+    async def _usage_loop(self) -> None:
+        while True:
+            await asyncio.sleep(_USAGE_FLUSH_INTERVAL)
+            await self._flush_usage()
+
+    async def _flush_usage(self) -> None:
+        if not self._usage:
+            return
+        items = [
+            {
+                "namespace": self._config.lion.namespace,
+                "group_name": "business",
+                "key": key,
+                "count": count,
+            }
+            for key, count in self._usage.items()
+        ]
+        self._usage = {}
+        try:
+            await self._get_lion_sdk()._request(
+                "/api/v1/registry/usage", method="POST", data={"items": items}
+            )
+        except Exception as exc:
+            logger.debug("Lion config usage report skipped: %s", exc)
 
     async def get_config(
         self,
@@ -187,16 +227,19 @@ class LionIntegration:
         """
         cache_key = f"business::{key}"
         if self._is_cache_valid(cache_key):
+            self._record_usage(key)
             return self._cache[cache_key]
         return self._last_good.get(cache_key, {})
 
     async def get_business_config(self, key: str, use_cache: bool = True) -> dict[str, object]:
         cache_key = f"business::{key}"
         if use_cache and self._is_cache_valid(cache_key):
+            self._record_usage(key)
             return self._cache[cache_key]
 
         async with self._lock:
             if use_cache and self._is_cache_valid(cache_key):
+                self._record_usage(key)
                 return self._cache[cache_key]
 
             config: dict[str, object] = await self._fetch_business_config(key)
@@ -204,8 +247,10 @@ class LionIntegration:
                 self._cache[cache_key] = config
                 self._cache_ts[cache_key] = time.monotonic()
                 self._last_good[cache_key] = config
+                self._record_usage(key)
             elif cache_key in self._last_good:
                 logger.warning("Lion business config serving last-good (key=%s)", key)
+                self._record_usage(key)
                 return self._last_good[cache_key]
             return config
 

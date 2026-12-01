@@ -15,6 +15,8 @@ except Exception:  # source-tree import without installed metadata
 _REEXPORTS: dict[str, str] = {
     "AgentHarness": "nexus.agent_harness",
     "HarnessProfile": "nexus.agent_harness",
+    "BusinessConfig": "nexus.config_spec",
+    "register_business_configs": "nexus.config_spec",
     "BeeMemoryBackend": "nexus.bee_memory",
     "build_agent_harness": "nexus.agent_harness",
     "NexusSkillSource": "nexus.skill_source",

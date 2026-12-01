@@ -8,7 +8,52 @@ from __future__ import annotations
 
 import os
 
-from nexus.lion import get_infra_config, get_business_config
+from nexus.config_spec import BusinessConfig
+from nexus.lion import get_business_config, get_infra_config
+
+
+class RateLimitConfig(BusinessConfig):
+    lion_key = "rate_limit"
+    owner = "shared"
+    description = "通用限流配置(每分钟请求数/每小时注册数/突发容量)"
+    default_rpm: int = 60
+    login_rpm: int = 20
+    register_rph: int = 10
+    burst: int = 10
+
+
+class RetryConfig(BusinessConfig):
+    lion_key = "retry"
+    owner = "shared"
+    description = "通用重试配置(最大重试次数/退避因子/最大退避秒数)"
+    max_attempts: int = 3
+    backoff_factor: float = 2.0
+    max_backoff: float = 60.0
+
+
+class TimeoutConfig(BusinessConfig):
+    lion_key = "timeout"
+    owner = "shared"
+    description = "通用超时配置(LLM调用/HTTP请求/数据库查询,单位秒)"
+    llm_call: int = 60
+    http_request: int = 30
+    db_query: int = 10
+
+
+class AuthConfig(BusinessConfig):
+    lion_key = "auth"
+    owner = "shared"
+    description = "认证配置(token过期时间,单位分钟)"
+    access_token_expire_minutes: int = 1440
+
+
+class LlmQuotaConfig(BusinessConfig):
+    lion_key = "llm_quota"
+    owner = "shared"
+    description = "LLM配额(每日次数/最大并发/队列大小)"
+    daily_quota: int = 100
+    max_concurrent: int = 3
+    queue_max_size: int = 20
 
 
 async def _infra_url(key: str, env_key: str, default: str) -> str:
@@ -119,46 +164,27 @@ async def get_chroma_config() -> dict[str, str]:
 
 
 async def get_rate_limit_config() -> dict[str, int]:
-    config = await get_business_config("rate_limit")
-    return {
-        "default_rpm": int(config.get("default_rpm", 60)),
-        "login_rpm": int(config.get("login_rpm", 20)),
-        "register_rph": int(config.get("register_rph", 10)),
-        "burst": int(config.get("burst", 10)),
-    }
+    model = await RateLimitConfig.load()
+    return {k: int(v) for k, v in model.model_dump().items()}
 
 
 async def get_retry_config() -> dict[str, object]:
-    config = await get_business_config("retry")
-    return {
-        "max_attempts": int(config.get("max_attempts", 3)),
-        "backoff_factor": float(config.get("backoff_factor", 2.0)),
-        "max_backoff": float(config.get("max_backoff", 60.0)),
-    }
+    model = await RetryConfig.load()
+    return model.model_dump()
 
 
 async def get_timeout_config() -> dict[str, int]:
-    config = await get_business_config("timeout")
-    return {
-        "llm_call": int(config.get("llm_call", 60)),
-        "http_request": int(config.get("http_request", 30)),
-        "db_query": int(config.get("db_query", 10)),
-    }
+    model = await TimeoutConfig.load()
+    return {k: int(v) for k, v in model.model_dump().items()}
 
 
 async def get_auth_config() -> dict[str, int]:
-    config = await get_business_config("auth")
-    return {
-        "access_token_expire_minutes": int(config.get("access_token_expire_minutes", 1440)),
-    }
+    model = await AuthConfig.load()
+    return {k: int(v) for k, v in model.model_dump().items()}
 
 
 async def get_llm_quota_config() -> dict[str, int]:
-    config = await get_business_config("llm_quota")
-    return {
-        "daily_quota": int(config.get("daily_quota", 100)),
-        "max_concurrent": int(config.get("max_concurrent", 3)),
-        "queue_max_size": int(config.get("queue_max_size", 20)),
-    }
+    model = await LlmQuotaConfig.load()
+    return {k: int(v) for k, v in model.model_dump().items()}
 
 __all__ = ["get_beememory_base_url", "get_llm_quota_config", "get_promptmanager_config", "get_uc_auth"]

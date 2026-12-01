@@ -67,7 +67,10 @@ class LionSDK(BaseAsyncClient):
             or os.getenv("SERVICE_TOKEN")
             or await get_service_token()
         )
-        return {"Authorization": f"Bearer {token}"} if token else {}
+        headers = {"X-Config-Client": "sdk"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        return headers
 
     async def _request(
         self,
