@@ -8,7 +8,7 @@
 - **fix(llm_optimizer) compact_history 前缀稳定裁剪**（K-01，r280 实锚「相邻轮公共前缀 0/12 行」根修）：追加式保留至超限；超限边界=量子对齐（q=max(2, max_turns//2)，head=q·floor((n-max_turns)/q)）——未超 max_turns 区间逐字节零 miss，饱和区 miss 频率每 q 轮一次（cap6→每 3 轮/cap8→每 4 轮；旧形态每轮必 miss=DeepSeek 前缀缓存恒全 miss）；软帽过冲有界（≤max_turns+q-1 轮）；token 门兜底砍半收敛；floor=单轮组仍超预算返回 []（对齐旧语义）；首条恒 user 行（旧 docstring 声称未实现，本版实现）。**行为变更声明（R2）**：nexus-agent >6 轮未超预算历史保留量扩张（软帽）；resumeAI（max_turns=8）饱和区轮数 ≤11。消费面=nexus-agent 两处+resumeAI chat engine（升级指南含扩散条目）。
 - **docs(llm_optimizer)**: estimate_tokens 口径豁免登记（F-7：与 ironman 契约 1 单源有意分叉——消费域=历史窗口相对量比较非预算判定，禁互相对齐）。
 - **chore(优胜劣汰)**: `nexus.utils.periodic_background_tasks` 零消费退役（50 仓普查证齐+docstring 设想的健康检查/关停收尾从未接线；包根 re-export 映射+金集两仪协议过账 165→164）。
-- 测试：1647 绿 1 skip（基线 1639 1 skip+r149 守底净增 8）；K-01 prove-red（旧码 3 核心红：前缀稳定/头部漂移/孤儿行）；金样门零漂移绿。
+- 测试：1648 绿 1 skip（基线 1639 1 skip+r149+终审席守底净增 9）；K-01 prove-red（旧码 3 核心红：前缀稳定/头部漂移/孤儿行）；金样门零漂移绿。
 - 公开面：`build_agent_harness`/`AgentHarness.__init__`/spawn 双族 additive 形参；移除 `periodic_background_tasks`（本段登记）。
 
 ## [1.213.0] - 2026-12-01
