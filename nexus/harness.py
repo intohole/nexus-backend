@@ -120,6 +120,8 @@ def parse_action(
     limits: LoopLimits,
     state_field: str = "state",
 ) -> LoopAction:
+    if not isinstance(data, dict):
+        raise ValueError(f"action payload must be object, got {type(data).__name__}")
     kind = str(data.get("action") or "").strip()
     if kind not in tools and kind not in RESERVED_ACTIONS:
         raise ValueError(f"unknown action: {kind or '(empty)'}")

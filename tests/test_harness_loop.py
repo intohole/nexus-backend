@@ -37,6 +37,26 @@ def test_parse_rejects_unknown_action() -> None:
         parse_action({"action": "write"}, tools, LoopLimits())
 
 
+def test_parse_rejects_non_object_payload() -> None:
+    tools = {tool.name: tool for tool in _tools()}
+    with pytest.raises(ValueError, match="must be object"):
+        parse_action(["action"], tools, LoopLimits())  # type: ignore[arg-type]
+
+
+def test_non_object_reply_is_illegal_not_crash() -> None:
+    async def ask(prompt: str) -> dict[str, object]:
+        return ["not", "object"]  # type: ignore[return-value]
+
+    outcome = _run(run_tool_loop(
+        ask=ask,
+        tools=_tools(),
+        initial_state="a" * 50,
+        limits=LoopLimits(max_steps=2, max_illegal=2),
+    ))
+    assert outcome.stop_reason == "illegal_limit"
+    assert outcome.illegal_actions == 2
+
+
 def test_parse_requires_state_on_final() -> None:
     tools = {tool.name: tool for tool in _tools()}
     with pytest.raises(ValueError):

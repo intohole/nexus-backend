@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.220.0] - 2026-12-02
+
+- **fix(harness)**：`nexus.harness.parse_action` 对非 dict 载荷抛 ValueError（"action payload must be object"）走 illegal 计数——旧形态 `data.get` AttributeError 越过 `except ValueError` 直接击穿 `run_tool_loop`，steps/history/LoopOutcome 全丢。守底 +2（parse 拒绝/循环归 illegal）。
+- **chore(deps)**：钉版 ironman-llm 0.43.0→0.44.0（r154 运行账本 run_ledger，契约 51；nexus 消费面零变更）。
+
 ## [1.219.0] - 2026-12-01
 
 - **chore(deps)**：钉版 ironman-llm 0.42.0→0.43.0（r153 查漏补缺第九轮随批——契约 9 checkpoint 逐家族+所有权/契约 48 工具参数 schema 校验门/契约 49 缓存命中记账归一/契约 50 session format_version/StopReason+format_errors/计价 abab6.5s-chat 键；nexus 侧零 API 变更消费面=纯钉版随批，详见 ironman r153 台账）。
