@@ -49,7 +49,7 @@ from nexus.probe_extras import merge_last_send_evidence
 
 PROBE_SCHEMA: int = 2
 CACHE_TTL_S: int = 300
-LLM_TTL_S: int = 600
+LLM_TTL_S: int = 3600
 NOTIFY_TIMEOUT_S: float = 10.0
 
 IntegritySetting = Union[bool, ProbeCheck, None]
