@@ -316,8 +316,10 @@ class _RealtimeSession(_RealtimeAsrMixin, _RealtimeTtsMixin):
             self._turn_task.cancel()
             try:
                 await self._turn_task
-            except (asyncio.CancelledError, Exception):
+            except asyncio.CancelledError:
                 pass
+            except Exception as exc:
+                logger.warning("turn task error on interrupt: %s", exc)
             user_text = self._turn_user_text or ""
             partial = "".join(self._turn_reply_parts or [])
             self._turn_user_text = None

@@ -128,6 +128,49 @@ class TestSyncTTLCache:
             t.join()
         assert cache.size() <= 100
 
+    def test_dict_protocol_setitem_getitem(self):
+        cache = SyncTTLCache(default_ttl=60)
+        cache["k"] = {"v": 1}
+        assert cache["k"] == {"v": 1}
+
+    def test_dict_protocol_getitem_missing_raises(self):
+        cache = SyncTTLCache(default_ttl=60)
+        with pytest.raises(KeyError):
+            cache["missing"]
+
+    def test_dict_protocol_getitem_expired_raises_and_evicts(self):
+        cache = SyncTTLCache(default_ttl=0.05)
+        cache["k"] = 1
+        time.sleep(0.08)
+        with pytest.raises(KeyError):
+            cache["k"]
+        assert cache.size() == 0
+
+    def test_dict_protocol_delitem(self):
+        cache = SyncTTLCache(default_ttl=60)
+        cache["k"] = 1
+        del cache["k"]
+        assert cache.size() == 0
+        with pytest.raises(KeyError):
+            del cache["missing"]
+
+    def test_dict_protocol_contains_respects_ttl(self):
+        cache = SyncTTLCache(default_ttl=0.05)
+        cache["k"] = 1
+        assert "k" in cache
+        time.sleep(0.08)
+        assert "k" not in cache
+        assert "missing" not in cache
+
+    def test_dict_protocol_cachetools_dropin_shape(self):
+        cache = SyncTTLCache(default_ttl=60, max_size=3)
+        for i in range(4):
+            cache[f"k{i}"] = i
+        assert "k0" not in cache
+        assert cache["k1"] == 1
+        del cache["k1"]
+        assert "k1" not in cache
+
 
 class TestTokenBucket:
     def test_initial_full_capacity(self):

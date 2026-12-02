@@ -9,6 +9,10 @@ from __future__ import annotations
 import asyncio
 from typing import Any, Optional
 
+from nexus.logging import get_logger
+
+logger = get_logger("nexus.voice_session")
+
 
 class _WsStreamCloser:
     _reader_task: Optional["asyncio.Task"] = None
@@ -23,8 +27,10 @@ class _WsStreamCloser:
             self._reader_task.cancel()
             try:
                 await self._reader_task
-            except (asyncio.CancelledError, Exception):
+            except asyncio.CancelledError:
                 pass
+            except Exception as exc:
+                logger.debug("ws reader task error on close: %s", exc)
             self._reader_task = None
         if self._ws is not None:
             try:

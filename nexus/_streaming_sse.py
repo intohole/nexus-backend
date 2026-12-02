@@ -154,8 +154,10 @@ async def _teardown_pump(
         pump_task.cancel()
         try:
             await pump_task
-        except (asyncio.CancelledError, Exception):
+        except asyncio.CancelledError:
             pass
+        except Exception as exc:
+            logger.debug("pump task error on cancel path: %s", exc)
 
 
 async def _sse_generator_v2(

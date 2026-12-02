@@ -148,6 +148,24 @@ class SyncTTLCache:
             self._hits += 1
             return value
 
+    def __getitem__(self, key: Hashable) -> object:
+        sentinel: object = object()
+        value = self.get(key, sentinel)
+        if value is sentinel:
+            raise KeyError(key)
+        return value
+
+    def __setitem__(self, key: Hashable, value: object) -> None:
+        self.set(key, value)
+
+    def __delitem__(self, key: Hashable) -> None:
+        if not self.delete(key):
+            raise KeyError(key)
+
+    def __contains__(self, key: object) -> bool:
+        sentinel: object = object()
+        return self.get(key, sentinel) is not sentinel
+
     def set(self, key: Hashable, value: object, ttl: Optional[float] = None) -> None:
         expires = time.monotonic() + (self._default_ttl if ttl is None else ttl)
         with self._lock:

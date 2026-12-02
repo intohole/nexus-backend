@@ -88,7 +88,7 @@ async def _retry_after_async(request: Request, limit_value: str, key_func: Optio
 def _retry_after_sync(request: Request, limit_value: str, key_func: Optional[Callable[[Request], str]], scope_name: str) -> int:
     max_requests, window_seconds = parse_rate_limit(limit_value)
     key = resolve_client_id(request, key_func)
-    return asyncio.get_event_loop().run_until_complete(
+    return asyncio.run(
         _route_limiter.check(scope_name, key, max_requests, window_seconds)
     )
 
