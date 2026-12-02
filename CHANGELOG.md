@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.221.0] - 2026-12-03
+
+### S239 异步运行时残面清偿收官（详录 offpeak/rounds/2026-12-03-s239-async-residual-clearance.md）
+
+- **feat(utils)**: `SyncTTLCache` 补 dict 协议四 dunder（`__getitem__`/`__setitem__`/`__delitem__`/`__contains__`）——cachetools→SyncTTLCache 直替批调用点下标写法契约破裂根治（goldenStock r63 定谳同雷全舰队根治）；KeyError 语义对齐 dict·contains 尊重 TTL·守底 +6（tests/test_sync_primitives.py）。
+- **fix(rate_limit)**: `_retry_after_sync` `get_event_loop().run_until_complete` → `asyncio.run` 正典迁移（3.12 弃用告警面清偿·threadpool 同步壳行为等价）。
+- **fix(streaming)**: 吞取消元组混吞族 3 处拆分显式化（`_ws_stream_base`/`voice_session`/`_streaming_sse`——CancelledError 惯例吞独立分支·Exception 分支补 debug/warning 日志·s224 gate 锚登记更新）。
+
+## [1.220.2] - 2026-12-02
+
+- **chore(probe)**: LLM 探针缓存 TTL 600→3600s 降频——全舰队 deepseek-flash ping 每 10min→每小时（12-02 排查定谳处置）；本段为 12-02 发版漏立补档（当时公开面 diff 零新增故无门禁拦截，补档对齐立档纪律）。
+
 ## [1.220.1] - 2026-12-02
 
 - **chore(deps)**：钉版 ironman-llm 0.44.0→0.44.1（r155 账本整体化：记账上收 LLM 唯一咽喉覆盖全家族；nexus 消费面零变更）。

@@ -24,6 +24,8 @@ _GOLDEN = frozenset((
     "CircuitBreakerConfig",
     "CircuitBreakerOpenError",
     "CircuitState",
+    "BusinessConfig",
+    "register_business_configs",
     "CostBudget",
     "CostBudgetExceededError",
     "CostGuard",
