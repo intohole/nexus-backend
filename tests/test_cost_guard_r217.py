@@ -34,8 +34,7 @@ async def test_memory_mode_contract_preserved():
 async def test_calendar_daily_window_drops_yesterday(tmp_path: Path):
     cg = CostGuard(budget=CostBudget(max_tokens=1000, max_cost_usd=100.0, period=BudgetPeriod.DAILY))
     yesterday = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0) - timedelta(seconds=1)
-    cg._usages.append(type(cg._usages[0] if cg._usages else None) if False else
-                      __import__("nexus.cost_guard", fromlist=["TokenUsage"]).TokenUsage(
+    cg._usages.append(__import__("nexus.cost_guard", fromlist=["TokenUsage"]).TokenUsage(
                           prompt_tokens=900, completion_tokens=0, total_tokens=900,
                           estimated_cost_usd=0.5, timestamp=yesterday.timestamp()))
     check = await cg.check_budget()
