@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.222.0] - 2026-12-03
+
+### S240 禁裸SQL清偿——六运维机器模块收编 SQLAlchemy（详录 offpeak/rounds/2026-12-03-s240-rawsql-p1p2-closeout.md）
+
+- **refactor(backup)**: `backup.py` VACUUM INTO/integrity_check/table_count 三原语引擎化（suki 判例⑤机器面专用一次性引擎·NullPool·AUTOCOMMIT）；backup API fallback 经 engine dbapi 缝保真（sqlite<3.27 兜底语义不变）；`table_count`/`latest_backup`/`restore_drill` 公共面零变更（lion 等仓 BackupShim 消费方无感）。
+- **refactor(backup_drill)**: `_max_id` 引擎化；restore 演练对账语义不变。
+- **refactor(metrics_store)**: 长活裸连接→NullPool 引擎池+schema ensure text() 化；窗口行/totals KV 语义逐字节等价。
+- **refactor(wal_governance)**: checkpoint TRUNCATE 治理原语引擎化（busy_timeout 经 connect_args 传）；journal_mode/wal_checkpoint PRAGMA 读判不变。
+- **refactor(lifecycle)**: 温表 TTL/冷归档执行器引擎化+`?` 位参→命名绑定参数化（cascade IN 子句 `:p0..` 化）；只读水位 `lifecycle_status` 走 `mode=ro` URI 引擎；`enforce_lifecycle_async` 签名不变。
+- **refactor(cost_guard)**: 预算闸持久层引擎化；journal_mode/busy_timeout PRAGMA 挂 connect 事件监听（合规形态）；CRUD text() 命名参数；`CostGuard`/`get_cost_guard` 公共面零变更。
+- 全部公共 API 零变更；pytest 1661 绿持平 1.221.0 基线；fallback 双 seam 测试随形改写（tests/test_backup.py）。
+
+
 ## [1.221.0] - 2026-12-03
 
 ### S239 异步运行时残面清偿收官（详录 offpeak/rounds/2026-12-03-s239-async-residual-clearance.md）
