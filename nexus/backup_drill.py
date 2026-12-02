@@ -10,10 +10,13 @@ from __future__ import annotations
 
 import logging
 import shutil
-import sqlite3
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.pool import NullPool
 
 from nexus.backup import _verify_sqlite_integrity, table_count
 
@@ -34,13 +37,14 @@ def latest_backup(backup_dir: Path, prefix: str) -> Optional[Path]:
 
 def _max_id(db_path: Path, table: str) -> Optional[int]:
     try:
-        conn = sqlite3.connect(str(db_path))
+        engine = create_engine(f"sqlite:///{db_path}", poolclass=NullPool)
         try:
-            row = conn.execute(f'SELECT MAX(id) FROM "{table}"').fetchone()
-            return int(row[0]) if row and row[0] is not None else None
+            with engine.connect() as conn:
+                row = conn.execute(text(f'SELECT MAX(id) FROM "{table}"')).fetchone()
+                return int(row[0]) if row and row[0] is not None else None
         finally:
-            conn.close()
-    except (sqlite3.Error, ValueError):
+            engine.dispose()
+    except (SQLAlchemyError, ValueError):
         return None
 
 

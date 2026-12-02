@@ -20,18 +20,21 @@ wanxiang r3），教训#48 god 磁盘 100% 满 20 分钟实锤磁盘代价。本
     policies = [LifecyclePolicy(table="gateway_usage_log", ttl_days=90)]
     report = await enforce_lifecycle_async(session, policies, dry_run=False)
 
-离线/脚本：enforce_lifecycle(db_path, policies)（sqlite3 文件层直连，只读模式探测）。
+离线/脚本：enforce_lifecycle(db_path, policies)（一次性同步引擎文件层直连，只读模式探测）。
 """
 from __future__ import annotations
 
 import gzip
 import json
 import logging
-import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Sequence
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import Connection
+from sqlalchemy.pool import NullPool
 
 logger = logging.getLogger("nexus.lifecycle")
 
@@ -163,25 +166,28 @@ def eligible_where(policy: LifecyclePolicy) -> str:
     return " AND ".join(guards)
 
 
-def _table_exists(conn: sqlite3.Connection, table: str) -> bool:
+def _table_exists(conn: Connection, table: str) -> bool:
     row = conn.execute(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
+        text("SELECT 1 FROM sqlite_master WHERE type='table' AND name=:name"),
+        {"name": table},
     ).fetchone()
     return row is not None
 
 
-def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
-    return {r[1] for r in conn.execute(f"PRAGMA table_info({_quote(table)})")}
+def _columns(conn: Connection, table: str) -> set[str]:
+    return {r[1] for r in conn.execute(text(f"PRAGMA table_info({_quote(table)})"))}
 
 
-def _export_rows_jsonl(conn: sqlite3.Connection, policy: LifecyclePolicy, where: str,
-                       backup_dir: Path, stamp: str, params: tuple[Any, ...] = ()) -> Path:
+def _export_rows_jsonl(conn: Connection, policy: LifecyclePolicy, where: str,
+                       backup_dir: Path, stamp: str, params: dict[str, Any] | None = None) -> Path:
     """删除前护栏：待删行全量导出 JSONL.gz（purge 与 archive 模式同走此备份）。"""
     backup_dir.mkdir(parents=True, exist_ok=True)
     out = backup_dir / f"{policy.table}-{stamp}.jsonl.gz"
-    cols = [r[1] for r in conn.execute(f"PRAGMA table_info({_quote(policy.table)})")]
+    cols = [r[1] for r in conn.execute(text(f"PRAGMA table_info({_quote(policy.table)})"))]
     sel = ", ".join(_quote(c) for c in cols)
-    cursor = conn.execute(f"SELECT {sel} FROM {_quote(policy.table)} WHERE {where}", params)
+    cursor = conn.execute(
+        text(f"SELECT {sel} FROM {_quote(policy.table)} WHERE {where}"), params or {}
+    )
     count = 0
     with gzip.open(out, "wt", encoding="utf-8") as fh:
         for row in cursor:
@@ -218,8 +224,8 @@ def enforce_lifecycle(
         report.ok = False
         report.tables.append(TableReport(table=str(db_path), skipped_reason=f"db not found: {path}"))
         return report
-    conn = sqlite3.connect(path, timeout=10)
-    conn.row_factory = sqlite3.Row
+    engine = create_engine(f"sqlite:///{path}", poolclass=NullPool, connect_args={"timeout": 10})
+    conn = engine.connect()
     cascaded_ids: dict[str, list[Any]] = {}
     try:
         for policy in policies:
@@ -241,8 +247,8 @@ def enforce_lifecycle(
                     report.tables.append(tr)
                     continue
                 tr.scanned = int(conn.execute(
-                    f"SELECT COUNT(*) FROM {_quote(policy.table)}"
-                ).fetchone()[0])
+                    text(f"SELECT COUNT(*) FROM {_quote(policy.table)}")
+                ).scalar_one())
                 if policy.cascade_from:
                     ids = cascaded_ids.get(policy.cascade_from)
                     if ids is None:
@@ -252,24 +258,28 @@ def enforce_lifecycle(
                     if not ids:
                         report.tables.append(tr)
                         continue
-                    marks = ",".join("?" for _ in ids)
+                    marks = ",".join(f":p{i}" for i in range(len(ids)))
                     where = f"{_quote(policy.cascade_fk)} IN ({marks})"
-                    params: tuple[Any, ...] = tuple(ids)
+                    params: dict[str, Any] = {f"p{i}": v for i, v in enumerate(ids)}
                 else:
                     where = eligible_where(policy)
                     params = ()
                 tr.eligible = int(conn.execute(
-                    f"SELECT COUNT(*) FROM {_quote(policy.table)} WHERE {where}", params
-                ).fetchone()[0])
+                    text(f"SELECT COUNT(*) FROM {_quote(policy.table)} WHERE {where}"), params or {}
+                ).scalar_one())
                 if not policy.cascade_from:
                     kept = conn.execute(
-                        f"SELECT MIN({_quote(policy.time_column)}) FROM {_quote(policy.table)} "
-                        f"WHERE NOT ({where})"
-                    ).fetchone()[0]
+                        text(
+                            f"SELECT MIN({_quote(policy.time_column)}) FROM {_quote(policy.table)} "
+                            f"WHERE NOT ({where})"
+                        ),
+                        params or {},
+                    ).scalar()
                     tr.oldest_kept = str(kept)[:19] if kept is not None else None
                     cascaded_ids[policy.table] = [
                         r[0] for r in conn.execute(
-                            f"SELECT {_quote(policy.id_column)} FROM {_quote(policy.table)} WHERE {where}", params
+                            text(f"SELECT {_quote(policy.id_column)} FROM {_quote(policy.table)} WHERE {where}"),
+                            params or {},
                         )
                     ]
                 if tr.eligible == 0 or dry_run:
@@ -283,7 +293,7 @@ def enforce_lifecycle(
                     logger.info("[lifecycle] archived %s rows of %s -> %s",
                                 tr.eligible, policy.table, backup)
                 cur = conn.execute(
-                    f"DELETE FROM {_quote(policy.table)} WHERE {where}", params
+                    text(f"DELETE FROM {_quote(policy.table)} WHERE {where}"), params or {}
                 )
                 conn.commit()
                 tr.deleted = int(cur.rowcount or 0)
@@ -298,6 +308,7 @@ def enforce_lifecycle(
             report.tables.append(tr)
     finally:
         conn.close()
+        engine.dispose()
     return report
 
 
@@ -339,26 +350,31 @@ def lifecycle_status(
     out: dict[str, dict[str, Any]] = {}
     if not path.exists():
         return {str(path): {"error": "db not found"}}
-    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+    engine = create_engine(
+        f"sqlite:///file:{path}?mode=ro&uri=true", poolclass=NullPool, connect_args={"timeout": 5}
+    )
     try:
-        for policy in policies:
-            if not _table_exists(conn, policy.table):
-                out[policy.table] = {"error": "table missing"}
-                continue
-            where = eligible_where(policy)
-            rows = int(conn.execute(f"SELECT COUNT(*) FROM {_quote(policy.table)}").fetchone()[0])
-            overdue = int(conn.execute(
-                f"SELECT COUNT(*) FROM {_quote(policy.table)} WHERE {where}"
-            ).fetchone()[0])
-            oldest = conn.execute(
-                f"SELECT MIN({_quote(policy.time_column)}) FROM {_quote(policy.table)}"
-            ).fetchone()[0]
-            out[policy.table] = {
-                "rows": rows, "overdue": overdue,
-                "oldest": str(oldest)[:19] if oldest is not None else None,
-            }
+        with engine.connect() as conn:
+            for policy in policies:
+                if not _table_exists(conn, policy.table):
+                    out[policy.table] = {"error": "table missing"}
+                    continue
+                where = eligible_where(policy)
+                rows = int(conn.execute(
+                    text(f"SELECT COUNT(*) FROM {_quote(policy.table)}")
+                ).scalar_one())
+                overdue = int(conn.execute(
+                    text(f"SELECT COUNT(*) FROM {_quote(policy.table)} WHERE {where}")
+                ).scalar_one())
+                oldest = conn.execute(
+                    text(f"SELECT MIN({_quote(policy.time_column)}) FROM {_quote(policy.table)}")
+                ).scalar()
+                out[policy.table] = {
+                    "rows": rows, "overdue": overdue,
+                    "oldest": str(oldest)[:19] if oldest is not None else None,
+                }
     finally:
-        conn.close()
+        engine.dispose()
     return out
 
 

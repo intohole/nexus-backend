@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import json
-import sqlite3
 import threading
 from typing import Optional
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import Engine
+from sqlalchemy.pool import NullPool
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS metric_windows (
@@ -27,15 +30,23 @@ class MetricsStore:
     def __init__(self, db_path: str) -> None:
         self._db_path: str = db_path
         self._lock: threading.Lock = threading.Lock()
-        self._conn: Optional[sqlite3.Connection] = None
+        self._engine: Optional[Engine] = None
 
     @property
-    def conn(self) -> sqlite3.Connection:
-        if self._conn is None:
-            self._conn = sqlite3.connect(self._db_path, check_same_thread=False)
-            self._conn.executescript(_SCHEMA)
-            self._conn.commit()
-        return self._conn
+    def engine(self) -> Engine:
+        if self._engine is None:
+            self._engine = create_engine(
+                f"sqlite:///{self._db_path}",
+                poolclass=NullPool,
+                connect_args={"check_same_thread": False},
+            )
+            with self._engine.begin() as conn:
+                for stmt in (
+                    s.strip() for s in _SCHEMA.strip().rstrip(";").split(";")
+                ):
+                    if stmt:
+                        conn.execute(text(stmt))
+        return self._engine
 
     def save_window(
         self,
@@ -47,22 +58,34 @@ class MetricsStore:
         buckets: dict[str, int],
     ) -> None:
         with self._lock:
-            self.conn.execute(
-                "INSERT OR REPLACE INTO metric_windows "
-                "(app, window_start, window_end, requests, errors, latency_buckets) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (app, window_start, window_end, requests, errors, json.dumps(buckets)),
-            )
-            self.conn.commit()
+            with self.engine.begin() as conn:
+                conn.execute(
+                    text(
+                        "INSERT OR REPLACE INTO metric_windows "
+                        "(app, window_start, window_end, requests, errors, latency_buckets) "
+                        "VALUES (:app, :window_start, :window_end, :requests, :errors, :buckets)"
+                    ),
+                    {
+                        "app": app,
+                        "window_start": window_start,
+                        "window_end": window_end,
+                        "requests": requests,
+                        "errors": errors,
+                        "buckets": json.dumps(buckets),
+                    },
+                )
 
     def read_windows(self, app: str, since: str) -> list[dict[str, object]]:
         with self._lock:
-            rows = self.conn.execute(
-                "SELECT window_start, window_end, requests, errors, latency_buckets "
-                "FROM metric_windows WHERE app = ? AND window_end > ? "
-                "ORDER BY window_start",
-                (app, since),
-            ).fetchall()
+            with self.engine.connect() as conn:
+                rows = conn.execute(
+                    text(
+                        "SELECT window_start, window_end, requests, errors, latency_buckets "
+                        "FROM metric_windows WHERE app = :app AND window_end > :since "
+                        "ORDER BY window_start"
+                    ),
+                    {"app": app, "since": since},
+                ).fetchall()
         result: list[dict[str, object]] = []
         for window_start, window_end, requests, errors, raw_buckets in rows:
             result.append({
@@ -77,30 +100,35 @@ class MetricsStore:
 
     def save_totals(self, key: str, payload: dict[str, object]) -> None:
         with self._lock:
-            self.conn.execute(
-                "INSERT OR REPLACE INTO metric_totals (key, payload) VALUES (?, ?)",
-                (key, json.dumps(payload)),
-            )
-            self.conn.commit()
+            with self.engine.begin() as conn:
+                conn.execute(
+                    text(
+                        "INSERT OR REPLACE INTO metric_totals (key, payload) VALUES (:key, :payload)"
+                    ),
+                    {"key": key, "payload": json.dumps(payload)},
+                )
 
     def load_totals(self, key: str) -> Optional[dict[str, object]]:
         with self._lock:
-            row = self.conn.execute(
-                "SELECT payload FROM metric_totals WHERE key = ?", (key,)
-            ).fetchone()
+            with self.engine.connect() as conn:
+                row = conn.execute(
+                    text("SELECT payload FROM metric_totals WHERE key = :key"),
+                    {"key": key},
+                ).fetchone()
         if row is None:
             return None
         return json.loads(row[0])
 
     def prune(self, before: str) -> None:
         with self._lock:
-            self.conn.execute(
-                "DELETE FROM metric_windows WHERE window_end < ?", (before,)
-            )
-            self.conn.commit()
+            with self.engine.begin() as conn:
+                conn.execute(
+                    text("DELETE FROM metric_windows WHERE window_end < :before"),
+                    {"before": before},
+                )
 
     def close(self) -> None:
         with self._lock:
-            if self._conn is not None:
-                self._conn.close()
-                self._conn = None
+            if self._engine is not None:
+                self._engine.dispose()
+                self._engine = None

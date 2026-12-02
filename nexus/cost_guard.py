@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-import sqlite3
 import threading
 import time
 from dataclasses import dataclass
@@ -21,6 +20,11 @@ from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Awaitable, Callable, Dict, List, Optional
+
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.engine import Engine
+from sqlalchemy.engine.interfaces import DBAPIConnection
+from sqlalchemy.pool import ConnectionPoolEntry
 
 from nexus.logging import get_logger
 
@@ -127,6 +131,15 @@ CREATE INDEX IF NOT EXISTS idx_cost_usage_ts ON cost_usage(ts);
 """
 
 
+def _cost_guard_pragmas(
+    dbapi_connection: DBAPIConnection, connection_record: ConnectionPoolEntry
+) -> None:
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA journal_mode=WAL")
+    cursor.execute("PRAGMA busy_timeout=5000")
+    cursor.close()
+
+
 class CostGuard:
     def __init__(self, budget: Optional[CostBudget] = None, data_path: Optional[Path] = None):
         self._budget = budget or CostBudget()
@@ -135,13 +148,18 @@ class CostGuard:
         self._lock = asyncio.Lock()
         self._warning_sent = False
         self._blocked = False
+        self._engine: Optional[Engine] = None
         if self._data_path is not None:
             self._data_path.parent.mkdir(parents=True, exist_ok=True)
-            self._db = sqlite3.connect(str(self._data_path), check_same_thread=False)
-            self._db.execute("PRAGMA journal_mode=WAL")
-            self._db.execute("PRAGMA busy_timeout=5000")
-            self._db.executescript(_DB_SCHEMA)
-            self._db.commit()
+            self._engine = create_engine(
+                f"sqlite:///{self._data_path}",
+                connect_args={"check_same_thread": False, "timeout": 5},
+            )
+            event.listens_for(self._engine, "connect")(_cost_guard_pragmas)
+            with self._engine.begin() as conn:
+                for stmt in (s.strip() for s in _DB_SCHEMA.strip().rstrip(";").split(";")):
+                    if stmt:
+                        conn.execute(text(stmt))
 
     @property
     def is_blocked(self) -> bool:
@@ -159,12 +177,15 @@ class CostGuard:
 
     def _aggregate(self) -> tuple:
         since = self._get_period_start()
-        if self._data_path is not None:
-            row = self._db.execute(
-                "SELECT COALESCE(SUM(total_tokens), 0), COALESCE(SUM(cost_usd), 0.0) "
-                "FROM cost_usage WHERE ts >= ?",
-                (since,),
-            ).fetchone()
+        if self._engine is not None:
+            with self._engine.connect() as conn:
+                row = conn.execute(
+                    text(
+                        "SELECT COALESCE(SUM(total_tokens), 0), COALESCE(SUM(cost_usd), 0.0) "
+                        "FROM cost_usage WHERE ts >= :since"
+                    ),
+                    {"since": since},
+                ).fetchone()
             return int(row[0]), float(row[1])
         usages = [u for u in self._usages if u.timestamp >= since]
         return sum(u.total_tokens for u in usages), sum(u.estimated_cost_usd for u in usages)
@@ -172,12 +193,15 @@ class CostGuard:
     def _aggregate_by_operation(self) -> Dict[str, Dict[str, object]]:
         since = self._get_period_start()
         out: Dict[str, Dict[str, object]] = {}
-        if self._data_path is not None:
-            rows = self._db.execute(
-                "SELECT operation, SUM(total_tokens), SUM(cost_usd), COUNT(*) "
-                "FROM cost_usage WHERE ts >= ? GROUP BY operation",
-                (since,),
-            ).fetchall()
+        if self._engine is not None:
+            with self._engine.connect() as conn:
+                rows = conn.execute(
+                    text(
+                        "SELECT operation, SUM(total_tokens), SUM(cost_usd), COUNT(*) "
+                        "FROM cost_usage WHERE ts >= :since GROUP BY operation"
+                    ),
+                    {"since": since},
+                ).fetchall()
             for op, tokens, cost, count in rows:
                 out[op] = {"tokens": int(tokens), "cost": float(cost), "count": int(count)}
             return out
@@ -235,14 +259,18 @@ class CostGuard:
                            total_tokens=total, estimated_cost_usd=cost, timestamp=time.time(),
                            model=model or "unknown", operation=operation or "unknown")
         async with self._lock:
-            if self._data_path is not None:
-                self._db.execute(
-                    "INSERT INTO cost_usage (ts, prompt_tokens, completion_tokens, total_tokens, cost_usd, model, operation) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (usage.timestamp, usage.prompt_tokens, usage.completion_tokens,
-                     usage.total_tokens, usage.estimated_cost_usd, usage.model, usage.operation),
-                )
-                self._db.commit()
+            if self._engine is not None:
+                with self._engine.begin() as conn:
+                    conn.execute(
+                        text(
+                            "INSERT INTO cost_usage (ts, prompt_tokens, completion_tokens, total_tokens, cost_usd, model, operation) "
+                            "VALUES (:ts, :pt, :ct, :tt, :cost, :model, :operation)"
+                        ),
+                        {"ts": usage.timestamp, "pt": usage.prompt_tokens,
+                         "ct": usage.completion_tokens, "tt": usage.total_tokens,
+                         "cost": usage.estimated_cost_usd, "model": usage.model,
+                         "operation": usage.operation},
+                    )
             else:
                 self._usages.append(usage)
                 if len(self._usages) > 10000:
@@ -284,9 +312,9 @@ class CostGuard:
         }
 
     def reset_budget(self) -> None:
-        if self._data_path is not None:
-            self._db.execute("DELETE FROM cost_usage")
-            self._db.commit()
+        if self._engine is not None:
+            with self._engine.begin() as conn:
+                conn.execute(text("DELETE FROM cost_usage"))
         else:
             self._usages.clear()
         self._warning_sent = False

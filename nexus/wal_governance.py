@@ -10,10 +10,13 @@ autocheckpoint 档：低于它说明 autocheckpoint 本身健康，治理不插�
 from __future__ import annotations
 
 import logging
-import sqlite3
 from datetime import datetime
 from pathlib import Path
 from typing import Optional, Union
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.pool import NullPool
 
 logger = logging.getLogger(__name__)
 
@@ -39,22 +42,28 @@ def wal_checkpoint_truncate(db_path: Path, busy_timeout_ms: int = 2000) -> dict[
         return report
     wal_path = Path(str(db_path) + "-wal")
     report["wal_before"] = wal_path.stat().st_size if wal_path.exists() else 0
-    conn = sqlite3.connect(str(db_path), timeout=busy_timeout_ms / 1000)
+    engine = create_engine(
+        f"sqlite:///{db_path}",
+        poolclass=NullPool,
+        connect_args={"timeout": busy_timeout_ms / 1000},
+    )
     try:
-        mode = conn.execute("PRAGMA journal_mode").fetchone()
-        report["journal_mode"] = mode[0] if mode else None
-        if report["journal_mode"] != "wal":
-            report["error"] = f"journal_mode={report['journal_mode']} not wal"
-            return report
-        row = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
-        report["busy"] = bool(row and row[0])
-        report["log_frames"] = row[1] if row else None
-        report["checkpointed_frames"] = row[2] if row else None
-    except sqlite3.Error as exc:
+        with engine.connect() as conn:
+            conn = conn.execution_options(isolation_level="AUTOCOMMIT")
+            mode = conn.execute(text("PRAGMA journal_mode")).fetchone()
+            report["journal_mode"] = mode[0] if mode else None
+            if report["journal_mode"] != "wal":
+                report["error"] = f"journal_mode={report['journal_mode']} not wal"
+                return report
+            row = conn.execute(text("PRAGMA wal_checkpoint(TRUNCATE)")).fetchone()
+            report["busy"] = bool(row and row[0])
+            report["log_frames"] = row[1] if row else None
+            report["checkpointed_frames"] = row[2] if row else None
+    except SQLAlchemyError as exc:
         report["error"] = str(exc)
         return report
     finally:
-        conn.close()
+        engine.dispose()
     report["wal_after"] = wal_path.stat().st_size if wal_path.exists() else 0
     report["ok"] = not report.get("busy") and report["wal_after"] == 0
     return report

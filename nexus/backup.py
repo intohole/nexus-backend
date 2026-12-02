@@ -9,10 +9,14 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import sqlite3
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional, Union
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.pool import NullPool
 
 logger = logging.getLogger(__name__)
 
@@ -28,49 +32,56 @@ def _stamp() -> str:
     return datetime.now().strftime("%Y%m%d_%H%M%S")
 
 
+def _machine_engine(db_path: Path) -> Engine:
+    return create_engine(f"sqlite:///{db_path}", poolclass=NullPool)
+
+
 def _vacuum_into(source: Path, target: Path) -> None:
-    conn = sqlite3.connect(str(source))
+    engine = _machine_engine(source)
+    dbapi = engine.dialect.dbapi
+    escaped = str(target).replace("'", "''")
     try:
-        escaped = str(target).replace("'", "''")
-        try:
-            conn.execute(f"VACUUM INTO '{escaped}'")
-        except sqlite3.OperationalError as exc:
-            if sqlite3.sqlite_version_info >= (3, 27, 0) or "INTO" not in str(exc):
-                raise
-            logger.warning("VACUUM INTO unsupported (sqlite %s), falling back to backup API", sqlite3.sqlite_version)
-            dst = sqlite3.connect(str(target))
+        with engine.connect() as conn:
+            conn = conn.execution_options(isolation_level="AUTOCOMMIT")
             try:
-                with dst:
-                    conn.backup(dst)
-            finally:
-                dst.close()
+                conn.execute(text(f"VACUUM INTO '{escaped}'"))
+            except SQLAlchemyError as exc:
+                if dbapi.sqlite_version_info >= (3, 27, 0) or "INTO" not in str(exc):
+                    raise
+                logger.warning("VACUUM INTO unsupported (sqlite %s), falling back to backup API", dbapi.sqlite_version)
+                dst = dbapi.connect(str(target))
+                try:
+                    with dst:
+                        conn.connection.dbapi_connection.backup(dst)
+                finally:
+                    dst.close()
     finally:
-        conn.close()
+        engine.dispose()
 
 
 def _verify_sqlite_integrity(db_path: Path) -> bool:
     try:
-        conn = sqlite3.connect(str(db_path))
+        engine = _machine_engine(db_path)
         try:
-            cur = conn.execute("PRAGMA integrity_check")
-            row = cur.fetchone()
-            return bool(row and row[0] == "ok")
+            with engine.connect() as conn:
+                row = conn.execute(text("PRAGMA integrity_check")).fetchone()
+                return bool(row and row[0] == "ok")
         finally:
-            conn.close()
-    except sqlite3.Error:
+            engine.dispose()
+    except SQLAlchemyError:
         return False
 
 
 def table_count(db_path: Path, table: str) -> Optional[int]:
     try:
-        conn = sqlite3.connect(str(db_path))
+        engine = _machine_engine(db_path)
         try:
-            cur = conn.execute(f'SELECT COUNT(*) FROM "{table}"')
-            row = cur.fetchone()
-            return int(row[0]) if row else None
+            with engine.connect() as conn:
+                row = conn.execute(text(f'SELECT COUNT(*) FROM "{table}"')).fetchone()
+                return int(row[0]) if row else None
         finally:
-            conn.close()
-    except sqlite3.Error:
+            engine.dispose()
+    except SQLAlchemyError:
         return None
 
 
