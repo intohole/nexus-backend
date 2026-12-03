@@ -156,6 +156,7 @@ class NexusScheduler:
 
     def remove_job(self, job_id: str) -> bool:
         if self._scheduler is None:
+            self._jobs.pop(job_id, None)
             return False
         try:
             self._scheduler.remove_job(job_id)
