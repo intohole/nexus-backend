@@ -47,11 +47,17 @@ def mark_ironman_configured() -> None:
     _ironman_configured = True
 
 
+_GATEWAY_MIN_RETRIES = 2
+
+
 def effective_retries(max_retries: int) -> int:
     try:
         from nexus.ironman import is_gateway_mode
         if is_gateway_mode():
-            return 1
+            floor = int(
+                os.environ.get("NEXUS_GATEWAY_MIN_RETRIES", str(_GATEWAY_MIN_RETRIES))
+            )
+            return max(max_retries, floor)
     except ImportError:
         pass
     return max_retries
