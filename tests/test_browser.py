@@ -220,3 +220,39 @@ async def test_unreachable_raises():
     with pytest.raises(BrowserHubError) as exc:
         await _client(handler).snapshot("https://a.com")
     assert "不可达" in str(exc.value)
+
+
+@pytest.mark.asyncio
+async def test_render_payload_and_omit_background():
+    """S244-B1：render 方法 payload 形状与 omit_background 透传。"""
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"png": "aGk=", "mime": "image/png", "duration_ms": 5})
+
+    client, captured = _capture(handler)
+    out = await client.render(
+        "<html><body><div id='s'>x</div></body></html>",
+        viewport={"width": 512, "height": 512},
+        shot_selector="#s",
+        settle_ms=120,
+        omit_background=True,
+    )
+    assert captured["path"] == "/api/browser/v1/render"
+    assert captured["payload"]["html"].startswith("<html")
+    assert captured["payload"]["omit_background"] is True
+    assert captured["payload"]["shot_selector"] == "#s"
+    assert captured["payload"]["settle_ms"] == 120
+    assert captured["payload"]["viewport"] == {"width": 512, "height": 512}
+    assert out["png"] == "aGk="
+
+
+@pytest.mark.asyncio
+async def test_render_defaults_minimal_payload():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"png": "", "mime": "image/png", "duration_ms": 1})
+
+    client, captured = _capture(handler)
+    await client.render("<html></html>")
+    assert captured["payload"]["omit_background"] is False
+    assert "shot_selector" not in captured["payload"]
+    assert "settle_ms" not in captured["payload"]
+    assert "viewport" not in captured["payload"]

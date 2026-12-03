@@ -216,6 +216,31 @@ class BrowserHubClient:
             payload["allow_private"] = allow_private
         return await self._post("/api/browser/v1/pdf", payload)
 
+    async def render(
+        self,
+        html: str,
+        *,
+        viewport: Optional[dict[str, int]] = None,
+        page: int = 0,
+        pages_selector: Optional[str] = None,
+        shot_selector: Optional[str] = None,
+        settle_ms: Optional[int] = None,
+        omit_background: bool = False,
+    ) -> dict:
+        """确定性渲染截图：注入自产 HTML（set_content）→ 元素/整页 PNG base64。"""
+        payload: dict[str, Any] = {"html": html, "omit_background": omit_background}
+        if viewport:
+            payload["viewport"] = viewport
+        if page:
+            payload["page"] = page
+        if pages_selector is not None:
+            payload["pages_selector"] = pages_selector
+        if shot_selector is not None:
+            payload["shot_selector"] = shot_selector
+        if settle_ms is not None:
+            payload["settle_ms"] = settle_ms
+        return await self._post("/api/browser/v1/render", payload)
+
     async def _send(self, method: str, path: str, payload: Optional[dict[str, Any]] = None) -> dict:
         token = await get_service_token()
         headers = outbound_headers({"X-Service-Token": token} if token else None)
@@ -321,6 +346,10 @@ async def extract(url: str, **kwargs: Any) -> dict:
 
 async def pdf(url: str) -> dict:
     return await get_browser_client().pdf(url)
+
+
+async def render(html: str, **kwargs: Any) -> dict:
+    return await get_browser_client().render(html, **kwargs)
 
 
 async def open_session(url: str, **kwargs: Any) -> dict:
