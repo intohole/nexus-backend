@@ -57,7 +57,7 @@ async def test_gateway_executor_circuit_wiring(monkeypatch):
     async def fake_route(app):
         return None
 
-    async def fake_facade_execute(request):
+    async def fake_facade_execute(request, provider=None):
         calls.append("execute")
         return object()
 
@@ -72,7 +72,7 @@ async def test_gateway_executor_circuit_wiring(monkeypatch):
         recorded.append((key, error is not None))
 
     monkeypatch.setattr(cb, "record_llm_outcome", fake_record)
-    import ironman._facade as facade
+    import ironman._facade_core as facade
 
     monkeypatch.setattr(facade, "_execute", fake_facade_execute)
 
@@ -81,7 +81,7 @@ async def test_gateway_executor_circuit_wiring(monkeypatch):
     assert calls == ["acquire", "execute"]
     assert recorded == [("llm:default", False)]
 
-    async def failing_facade_execute(request):
+    async def failing_facade_execute(request, provider=None):
         calls.append("execute-fail")
         raise RuntimeError("upstream down")
 
@@ -92,7 +92,7 @@ async def test_gateway_executor_circuit_wiring(monkeypatch):
     assert recorded[-1] == ("llm:default", True)
 
     # 本地异常不连坐（评审 P1 修正①配套用例）
-    async def local_error_execute(request):
+    async def local_error_execute(request, provider=None):
         raise ValueError("local bug")
 
     monkeypatch.setattr(facade, "_execute", local_error_execute)
@@ -104,7 +104,7 @@ async def test_gateway_executor_circuit_wiring(monkeypatch):
     # AbortedError 中性退出不记
     from ironman.middleware.pipeline import AbortedError
 
-    async def aborted_execute(request):
+    async def aborted_execute(request, provider=None):
         raise AbortedError("budget abort")
 
     monkeypatch.setattr(facade, "_execute", aborted_execute)

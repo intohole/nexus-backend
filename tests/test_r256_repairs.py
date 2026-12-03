@@ -132,7 +132,7 @@ def test_fail_query_best_effort_silent_with_warning() -> None:
 
 def test_gateway_executor_rechecks_per_call(monkeypatch) -> None:
     """网关三查逐次复核（P1，旧形态=构造期查一次，bootstrap 换 app/网关翻转后身份门失效）。"""
-    import ironman._facade as facade
+    import ironman._facade_core as facade
     import ironman.bootstrap as bootstrap
     from ironman.types import LLMResponse, TokenUsage
 
@@ -145,7 +145,7 @@ def test_gateway_executor_rechecks_per_call(monkeypatch) -> None:
     mode = {"on": True}
     monkeypatch.setattr(nexus_ironman_config, "is_gateway_mode", lambda: mode["on"])
 
-    async def fake_execute(request: object) -> LLMResponse:
+    async def fake_execute(request: object, provider: object = None) -> LLMResponse:
         return LLMResponse(content="ok", model="m", usage=TokenUsage())
 
     monkeypatch.setattr(facade, "_execute", fake_execute)

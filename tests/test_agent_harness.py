@@ -181,11 +181,11 @@ async def test_gateway_executor_delegates_to_facade(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr("ironman.bootstrap.current_app_name", lambda: "demo")
     seen: list[LLMRequest] = []
 
-    async def fake_execute(request: LLMRequest) -> LLMResponse:
+    async def fake_execute(request: LLMRequest, provider: object = None) -> LLMResponse:
         seen.append(request)
         return LLMResponse(content="ok", model="fake")
 
-    monkeypatch.setattr("ironman._facade._execute", fake_execute)
+    monkeypatch.setattr("ironman._facade_core._execute", fake_execute)
     executor = gateway_executor("demo")
     response = await executor(LLMRequest(messages=[]))
     assert response.content == "ok"

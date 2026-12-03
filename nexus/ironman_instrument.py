@@ -29,6 +29,7 @@ def _classify_failure(exc: BaseException) -> str:
     不连坐默认通道（旧形态全记=本地 ConfigError 也喂熔断，g321 同族）。
     返回："provider"（记熔断）|"cancelled"（不记）|"aborted"（不记）|"local"（仅 metrics）。"""
     import asyncio
+
     from ironman.errors import ConfigError
     from ironman.middleware.pipeline import AbortedError
 
@@ -41,6 +42,20 @@ def _classify_failure(exc: BaseException) -> str:
     try:
         from pydantic import ValidationError
         if isinstance(exc, ValidationError):
+            return "local"
+    except ImportError:  # pragma: no cover
+        pass
+    # r155 刀①：配额/预算拒绝=调用方本地语义，非 provider 健康度——旧形态兜底归
+    # provider 喂熔断，credits 耗尽后每笔必 raise→共享默认通道 5 连败即 OPEN（全舰队
+    # 通道瘫）。402 直连形态不在本归一面：pm 网关 account 级 402→trip_breaker+改道、
+    # 池耗尽回 502 gateway_exhausted（gateway_service），直连厂商欠费 ProviderError(402)
+    # 维持计熔断=快速失败 shedding（r155 陪审团裁决）。
+    try:
+        from ironman.errors import BudgetExceededError
+
+        from nexus.credits import CreditsInsufficientError
+
+        if isinstance(exc, (BudgetExceededError, CreditsInsufficientError)):
             return "local"
     except ImportError:  # pragma: no cover
         pass
@@ -179,6 +194,11 @@ def _instrument_ironman(app_name: str) -> None:
         except Exception as e:
             if _classify_failure(e) == "provider":
                 await _record(llm, e)
+            else:
+                # r155 刀②：ask 面（_circuit_op）非 provider 失败补中性归还——r272
+                # P1-1「五面对称唯一漏」只修了 chat 面，本面漏网（local 失败烧
+                # HALF_OPEN 探测名额）。
+                await circuit.release_neutral()
             _fail(op, request_id, app, metrics, start, e)
             raise
         except asyncio.CancelledError:
@@ -256,6 +276,13 @@ def _instrument_ironman(app_name: str) -> None:
                 metrics.record(app, "unknown", time.monotonic() - start, tokens=0, error="cancelled")
                 await circuit.release_neutral()
                 raise
+            except BaseException:
+                # r155 刀②：GeneratorExit（消费方 aclose/break 提前关闭，BaseException）
+                # 穿 except Exception/CancelledError 直出=acquire 的 HALF_OPEN 探测名额
+                # 只烧不还（病根 circuit_breaker.release_neutral 自述；计费面
+                # _credits_stream_engine finally 同窗已兜）。中性归还后原样上抛。
+                await circuit.release_neutral()
+                raise
 
         return _gen()
 
@@ -272,129 +299,10 @@ def _instrument_ironman(app_name: str) -> None:
     logger.info("ironman instrumented (5 faces + facade credits metering/charging)")
 
 
-def _detect_vision_request(request: object) -> bool:
-    """请求含图（模型名带 vision 或消息含图片分片）→ kind=vision。"""
-    if "vision" in str(getattr(request, "model", "") or "").lower():
-        return True
-    try:
-        for msg in (getattr(request, "messages", None) or []):
-            content = getattr(msg, "content", None)
-            for part in (content or [] if isinstance(content, list) else []):
-                if str(getattr(part, "type", "") or "") in ("image_url", "image") or hasattr(part, "image_url"):
-                    return True
-    except Exception:
-        pass
-    return False
-
-
-def _instrument_facade_credits(app_name: str) -> None:
-    """ironman facade 层计量+计费（绕过 LLMService 统一归账）。_execute=非流式唯一
-    执行点（三命名空间换绑覆盖函数内 from-import）；_stream_engine=流式唯一引擎；
-    LLMService 出口 credits_gateway_handled() 防双计；全程 fail-open。"""
-    import ironman._facade as facade_pkg
-    import ironman._facade_core as facade_core
-    import ironman._facade_stream as facade_stream
-    import ironman._facade_vision as facade_vision
-
-    original_execute = facade_core._execute
-    original_stream_engine = facade_stream._stream_engine
-
-    async def _safe_preflight(kind: str, model: str) -> None:
-        from nexus.credits import CreditsInsufficientError, get_credits_service
-        try:
-            await get_credits_service().gateway_preflight(kind, model=model)
-        except CreditsInsufficientError:
-            raise
-        except Exception as exc:
-            logger.debug("facade 计费预检失败(放行): %s", exc)
-
-    def _usage_from_usage(usage: object) -> dict | None:
-        if usage is None:
-            return None
-        input_tokens = int(getattr(usage, "prompt_tokens", 0) or 0)
-        output_tokens = int(getattr(usage, "completion_tokens", 0) or 0)
-        if input_tokens <= 0 and output_tokens <= 0:
-            return None
-        return {
-            "input_tokens": input_tokens,
-            "output_tokens": output_tokens,
-            "cached_tokens": int(getattr(usage, "cached_tokens", 0) or 0),
-            "called_at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),
-        }
-
-    async def _meter_charge(
-        kind: str, request_id: str, model: str, response: object, latency_s: float,
-        usage: dict | None = None,
-    ) -> None:
-        try:
-            from nexus.credits import get_credits_service, report_llm_usage
-
-            await report_llm_usage(
-                app_name=app_name, kind=kind, request_id=request_id,
-                response=response, latency_s=latency_s,
-            )
-            service = get_credits_service()
-            if service.gateway_feature(kind):
-                await service.auto_charge_llm(
-                    kind=kind, app_name=app_name, request_id=request_id, model=model,
-                    usage=usage if usage is not None else _usage_from_usage(getattr(response, "usage", None)),
-                )
-        except Exception as exc:
-            logger.debug("facade 计量计费失败(忽略): %s", exc)
-
-    async def _credits_execute(request: object, provider_name: object = None) -> object:
-        from nexus.credits import gateway_handled
-
-        if gateway_handled():
-            return await original_execute(request, provider_name)  # type: ignore[misc]
-        from nexus.context import get_request_id
-
-        kind = "vision" if _detect_vision_request(request) else "chat"
-        model = str(getattr(request, "model", "") or "")
-        await _safe_preflight(kind, model)
-        start = time.monotonic()
-        result = await original_execute(request, provider_name)  # type: ignore[misc]
-        await _meter_charge(
-            kind, get_request_id() or "-", str(getattr(result, "model", "") or model),
-            result, time.monotonic() - start,
-        )
-        return result
-
-    def _credits_stream_engine(request: object, llm_opts: object, kind: str = "chat_stream",
-                               *args: object, **kwargs: object) -> object:
-        async def _gen() -> object:
-            from nexus.context import get_request_id
-            from nexus.credits import gateway_handled
-
-            if gateway_handled():
-                async for chunk in original_stream_engine(request, llm_opts, kind, *args, **kwargs):  # type: ignore[misc]
-                    yield chunk
-                return
-            feature_kind = "vision" if kind == "stream_vision" else "chat"
-            model = str(getattr(request, "model", "") or "")
-            await _safe_preflight(feature_kind, model)
-            start = time.monotonic()
-            produced = False
-            last_usage = None
-            try:
-                async for chunk in original_stream_engine(request, llm_opts, kind, *args, **kwargs):  # type: ignore[misc]
-                    if getattr(chunk, "content", ""):
-                        produced = True
-                    if getattr(chunk, "usage", None) is not None:
-                        last_usage = chunk.usage
-                    yield chunk
-            finally:
-                if produced:
-                    if last_usage is None:
-                        # r270 刀8③：断连零账显影（已产字节白交付、usage 未达，不发明计费）
-                        logger.warning("stream 断连零账（已产字节无 usage chunk，按 0 计费）: kind=%s", feature_kind)
-                    await _meter_charge(feature_kind, get_request_id() or "-", model, None,
-                                        time.monotonic() - start, usage=_usage_from_usage(last_usage))
-
-        return _gen()
-
-    facade_core._execute = _credits_execute  # type: ignore[assignment]
-    facade_pkg._execute = _credits_execute  # type: ignore[assignment]
-    facade_vision._execute = _credits_execute  # type: ignore[assignment]
-    facade_stream._stream_engine = _credits_stream_engine  # type: ignore[assignment]
-    logger.info("ironman facade credits instrumented (_execute ×3 + _stream_engine wrapped with metering/charging)")
+# r155 刀③：facade credits 插桩族拆至 nexus.ironman_credits_instrument（400 行门禁）——
+# re-export alias 保 tests/test_credits_facade 导入面兼容（本二函数无运行期换绑，模块级
+# 别名安全；_facade* 的换绑对象仍在 ironman_instrument 运行期语义内）。
+from nexus.ironman_credits_instrument import (  # noqa: E402,F401
+    _detect_vision_request,
+    _instrument_facade_credits,
+)

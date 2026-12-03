@@ -44,13 +44,16 @@ def gateway_executor(app_name: str) -> LLMExecutor:
         # r270 刀8 顺刀（挑刺席裁定随刀8② 同族）：agent/harness 第六缝熔断+outcome
         # 接线——旧行为 credits 有账但零熔断零指标（同 provider 宕机时 agent loop 裸打）。
         # 键空间=默认通道（llm_provider_key(None)，与模块级 chat(llm=None) 同通道同熔断语义）。
+        from ironman._facade import execute
         from nexus.circuit_breaker import get_llm_circuit, llm_provider_key, record_llm_outcome
-        from ironman._facade import _execute
+        # r155 刀③：私有导入收编（r153 §29 ⑫ 兑现）——迁公开缝 execute（函数体
+        # 属性查找门面，运行期命中插桩换绑后的 _credits_execute，credits 预检/
+        # 计量/扣费语义不变；禁模块级别名=import 期绑原对象绕计量）。
 
         circuit = get_llm_circuit(llm_provider_key(None))
         await circuit.acquire_call()  # CircuitBreakerOpenError 直接传播=agent 面同款熔断拒绝
         try:
-            result = await _execute(request)
+            result = await execute(request)
         except Exception as exc:
             # r270 评审修正①：同款失败分类——仅 provider 异常记熔断（本地/取消/中止不连坐）
             from nexus.ironman_instrument import _classify_failure

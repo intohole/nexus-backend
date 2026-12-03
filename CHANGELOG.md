@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.223.0] - 2026-12-03
+
+### r155 熔断记账对称性——配额中性化+配额归还对称面（ironman 0.44.2 同批，详录 docs/rounds/harness/rounds/r155.md）
+
+- **fix(instrument) 失败分类配额档**（刀①）：`_classify_failure` local 集扩入 `BudgetExceededError`+`CreditsInsufficientError`——配额/预算拒绝=调用方本地语义不再喂熔断（旧形态 credits 耗尽每笔必 raise→共享默认通道 5 连败 OPEN=全舰队通道瘫）；402 直连形态维持 provider 档=快速失败 shedding（pm 网关 account 级 402→trip_breaker+改道、池耗尽回 502 gateway_exhausted，网关路径 402 不可达）。prove-red：配额拒绝连败不 OPEN（旧码红）。
+- **fix(instrument) 配额归还对称面**（刀②）：`_circuit_op`（ask 面）非 provider 失败补 `release_neutral`（r272 P1-1「五面对称唯一漏」判词与代码互斥收口）；`_wrapped_stream` 补 `except BaseException: release_neutral()+raise`——GeneratorExit（消费方 aclose/break 提前关闭）旧形态穿两 except 直出=HALF_OPEN 探测名额烧穿。prove-red：agen.aclose() 造红。
+- **fix(llm_utils) is_retryable_error 配额特判**（刀⑥）：CreditsInsufficientError/BudgetExceededError→False（确定性语义；未知保守重试的白烧放大在配额面=S155 同族；A4.2 字符串匹配先例同形）。
+- **refactor(harness_llm) `_execute` 私有导入收编**（刀③，r153 §29 ⑫ 兑现）：gateway_executor 迁 `ironman.execute` 公开缝（函数体属性查找门面=插桩换绑安全，ironman 0.44.2 契约 52）；测试桩面随迁 5 处+签名双参（lessons #284② 正例）。
+- **refactor(400 行门禁随批拆分)**：`ironman_instrument.py` 427→308——facade credits 插桩族（`_instrument_facade_credits`/`_detect_vision_request`）拆至新模块 `nexus/ironman_credits_instrument.py`（re-export alias 保 tests/test_credits_facade 导入面）；`llm_utils.py` 405→350——元叙述判定族 `is_meta_narration` 拆至 `nexus/llm_meta_narration.py`（llm_json 拆分同款 re-export；nexus/__init__ 映射经属性解析不变）。行为零变化。
+- **test**：1667 绿+1 skip（+6 守底 tests/test_r155_circuit_accounting_symmetry.py：分类×2/包装面×3/retry 特判；prove-red 双向）。
+
 ## [1.222.0] - 2026-12-03
 
 ### S240 禁裸SQL清偿——六运维机器模块收编 SQLAlchemy（详录 offpeak/rounds/2026-12-03-s240-rawsql-p1p2-closeout.md）
