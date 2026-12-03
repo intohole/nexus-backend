@@ -152,8 +152,13 @@ def setup_loguru(
     bridge_stdlib: bool = True,
     extra_bridge_loggers: tuple[str, ...] = (),
     console_stream: object = None,
+    console_level: str | None = None,
 ) -> None:
     """console_stream 缺省 stdout；resumeAI 等需避开 uvicorn stdout 的仓传 sys.stderr。
+
+    console_level 缺省 None 回落 log_level；stdout→journald→rsyslog 链的应用
+    传 "WARNING" 断 INFO 进 /var/log/messages 的风暴（文件 sink 不受影响）。
+    env LOGGING__CONSOLE_LEVEL 可覆写。
 
     每条日志（含 stdlib 桥接）自带 [req_id=…]/[uid=…]，来自 nexus.context
     的请求上下文——宿主中间件 set_request_context 后即可全程关联。
@@ -176,6 +181,9 @@ def setup_loguru(
             retention_days = int(env_retention)
         except ValueError:
             pass
+    env_console_level = _os.environ.get("LOGGING__CONSOLE_LEVEL")
+    if env_console_level:
+        console_level = env_console_level
 
     file_sink_ok = True
     try:
@@ -196,7 +204,7 @@ def setup_loguru(
         console_stream if console_stream is not None else _os.sys.stdout,
         colorize=True,
         format="<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | <level>{level: <8}</level> | <cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> - <level>{message}</level> <dim>[req_id={extra[req_id]} uid={extra[uid]}]</dim>",
-        level=log_level,
+        level=console_level or log_level,
         enqueue=True,
         backtrace=True,
         diagnose=False,
