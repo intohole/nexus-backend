@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>三维工坊 · 一句话生成 3D</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<script src="https://songguokr.com/nexus-ui/v2.105.0/js/nexus-theme-init.js" crossorigin="anonymous" integrity="sha384-bsw7YLBKGbupzfFGLr506Y8nbpWN9kOUhcf0LJ3Lnjki9gUM4AsgCXRsdBQIQCHo" crossorigin="anonymous"></script>
+<style>
+:root { --bg:#f6f7fb; --card:#fff; --ink:#1c2333; --muted:#68718a; --line:#e3e6ef; --accent:#4f6ef7; --ok:#1a9a6c; --warn:#c77b2e; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; }
+.td-top { display:flex; align-items:center; gap:12px; padding:14px 22px; background:var(--card); border-bottom:1px solid var(--line); }
+.td-logo { width:34px; height:34px; }
+.td-brand strong { font-size:17px; }
+.td-brand em { font-style:normal; color:var(--muted); font-size:12px; margin-left:8px; }
+.td-user { margin-left:auto; display:flex; align-items:center; gap:10px; font-size:13px; color:var(--muted); }
+.td-main { max-width:860px; margin:0 auto; padding:26px 18px 60px; }
+.td-ask { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; box-shadow:0 1px 3px rgba(28,35,51,.05); }
+.td-ask textarea { width:100%; border:none; outline:none; resize:none; font-size:16px; line-height:1.6; min-height:56px; font-family:inherit; }
+.td-askrow { display:flex; align-items:center; gap:10px; margin-top:10px; }
+.td-btn { border:none; background:var(--accent); color:#fff; font-size:15px; padding:10px 26px; border-radius:10px; cursor:pointer; }
+.td-btn:disabled { opacity:.5; cursor:default; }
+.td-btn.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent); padding:7px 16px; font-size:13px; }
+.td-chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.td-chip { font-size:12.5px; color:var(--muted); background:var(--bg); border:1px solid var(--line); border-radius:999px; padding:5px 12px; cursor:pointer; }
+.td-chip:hover { color:var(--accent); border-color:var(--accent); }
+.td-stage { margin-top:18px; }
+.td-card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; }
+.td-load { display:flex; align-items:center; gap:10px; color:var(--muted); font-size:14px; padding:30px 0; justify-content:center; }
+.td-spin { width:18px; height:18px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:tdr .8s linear infinite; }
+@keyframes tdr { to { transform:rotate(360deg); } }
+.td-viz { width:100%; height:440px; border:none; border-radius:10px; background:#fff; }
+.td-canvas { width:100%; height:440px; border-radius:10px; background:#eef1f8; overflow:hidden; position:relative; }
+.td-canvas canvas { display:block; }
+.td-prevrow { display:flex; gap:14px; align-items:flex-start; }
+.td-prev { width:220px; height:220px; object-fit:cover; border-radius:10px; border:1px solid var(--line); }
+.td-meta { flex:1; font-size:14px; color:var(--muted); line-height:1.8; }
+.td-err { color:#c0392b; font-size:14px; line-height:1.7; }
+.td-reroute { font-size:12.5px; color:var(--muted); margin-top:8px; }
+.td-reroute a { color:var(--accent); cursor:pointer; text-decoration:none; }
+.td-tag { display:inline-block; font-size:12px; border-radius:6px; padding:2px 8px; margin-bottom:10px; }
+.td-tag.p { background:#eef2ff; color:#4f6ef7; }
+.td-tag.a { background:#e9f9f2; color:#1a9a6c; }
+.td-actions { display:flex; gap:10px; margin-top:12px; }
+.td-foot { text-align:center; color:var(--muted); font-size:12px; margin-top:34px; }
+</style>
+</head>
+<body>
+<div id="app" v-cloak>
+  <div v-if="authState==='checking'" class="td-load" style="min-height:60vh"><div class="td-spin"></div>正在连接…</div>
+
+  <div v-else-if="authState==='anon'" style="max-width:960px;margin:40px auto;padding:0 16px;">
+    <nux-login-page
+      variant="minimal"
+      app-name="三维工坊"
+      app-icon="维"
+      slogan="一句话，生成可旋转可交互的 3D"
+      description="几何结构、教学演示走程序化通道秒级直出；角色、有机资产走真网格通道可下载 GLB"
+      :features="[
+        {icon:'◧', title:'一句话直出', desc:'无需建模基础，描述需求即得 3D 结果'},
+        {icon:'◨', title:'双通道自动路由', desc:'几何演示与角色资产各走最优管线'},
+        {icon:'▣', title:'可交互可下载', desc:'旋转缩放观察，资产通道支持 GLB 下载'}
+      ]"
+      :show-register="true"
+      :show-phone-login="false"
+      terms-url="https://songguokr.com/nexus-ui/v2.105.0/agreement.html"
+      privacy-url="https://songguokr.com/nexus-ui/v2.105.0/privacy.html"
+      auto-login
+      :use-custom-register="false"
+      @success="onAuthed"
+      @registered="onAuthed"
+    ></nux-login-page>
+  </div>
+
+  <template v-else>
+    <header class="td-top">
+      <svg class="td-logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#4f6ef7"/><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M32 14 L48 24 L48 40 L32 50 L16 40 L16 24 Z"/><path d="M16 24 L32 32 L48 24 M32 32 L32 50" opacity=".7"/></g><circle cx="48" cy="24" r="4" fill="#fff"/><circle cx="16" cy="24" r="4" fill="#fff" opacity=".85"/><circle cx="32" cy="50" r="4" fill="#fff" opacity=".85"/></svg>
+      <div class="td-brand"><strong>三维工坊</strong><em>一句话生成 3D</em></div>
+      <div class="td-user"><span>{{ displayName }}</span><a href="#" @click.prevent="logout" style="color:var(--muted)">退出</a></div>
+    </header>
+
+    <main class="td-main">
+      <section class="td-ask">
+        <textarea v-model="prompt" :disabled="busy" maxlength="500"
+          placeholder="描述你想要的 3D：例如「一个 DNA 双螺旋结构演示，可以旋转」或「一只戴帽子的柴犬手办」"></textarea>
+        <div class="td-askrow">
+          <button class="td-btn" :disabled="busy || !prompt.trim()" @click="generate">{{ busy ? '生成中…' : '生成 3D' }}</button>
+          <span style="font-size:12.5px;color:var(--muted)">几何演示通常 5-15 秒；角色资产需预览确认后生成（{{ assetCredits }} 积分）</span>
+        </div>
+        <div class="td-chips">
+          <span class="td-chip" v-for="c in chips" :key="c" @click="prompt=c">{{ c }}</span>
+        </div>
+      </section>
+
+      <section class="td-stage" v-if="stage">
+        <div v-if="stage==='loading'" class="td-card td-load"><div class="td-spin"></div>{{ loadingText }}</div>
+
+        <div v-else-if="stage==='programmatic'" class="td-card">
+          <span class="td-tag p">程序化通道 · 可交互，对话框改需求可重新生成</span>
+          <iframe class="td-viz" :srcdoc="sandboxHtml" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+          <div class="td-reroute">想要照片级真实网格？<a @click="reroute('asset')">改走资产通道</a></div>
+        </div>
+
+        <div v-else-if="stage==='asset_preview'" class="td-card">
+          <span class="td-tag a">资产通道 · 确认预览图后生成真网格（约 1-4 分钟）</span>
+          <div class="td-prevrow">
+            <img class="td-prev" :src="previewUrl" alt="预览图">
+            <div class="td-meta">
+              <p>这是根据你的描述生成的概念预览图。</p>
+              <p>确认后按此概念生成 3D 网格，消耗 {{ assetCredits }} 积分；生成失败自动退回、不扣费。</p>
+              <div class="td-actions">
+                <button class="td-btn" :disabled="busy" @click="confirmAsset">确认，生成 3D（{{ assetCredits }} 积分）</button>
+                <button class="td-btn ghost" :disabled="busy" @click="regenPreview">换一张预览</button>
+              </div>
+              <div class="td-reroute">只需要结构示意？<a @click="reroute('programmatic')">改走程序化通道（免费）</a></div>
+            </div>
+          </div>
+        </div>
+
+        <div v-else-if="stage==='asset_running'" class="td-card td-load">
+          <div class="td-spin"></div>真网格生成中（约 1-4 分钟），可离开此页稍后回来
+        </div>
+
+        <div v-else-if="stage==='asset_done'" class="td-card">
+          <span class="td-tag a">资产通道 · 完成</span>
+          <div class="td-canvas" ref="glCanvas"></div>
+          <div class="td-actions">
+            <a class="td-btn ghost" style="text-decoration:none" :href="glbUrl" download>下载 GLB</a>
+            <button class="td-btn ghost" @click="reroute('asset')">再做一个</button>
+          </div>
+        </div>
+
+        <div v-else-if="stage==='error'" class="td-card">
+          <p class="td-err">{{ errorText }}</p>
+          <div class="td-actions"><button class="td-btn ghost" @click="stage=null">返回</button></div>
+        </div>
+      </section>
+
+      <p class="td-foot">三维工坊 · 程序化通道零积分消耗 · 资产通道由 Tripo 提供真网格生成</p>
+    </main>
+  </template>
+</div>
+
+<script src="https://songguokr.com/nexus-ui/v2.105.0/vendor/vue.global.prod.js" crossorigin="anonymous" integrity="sha384-6pS1WSZJY7wOk6qQTa9C9U2W1/qzqL7iYoMil7qn9KFeN5fZDAwIExgCd7U5AH+X"
+    crossorigin="anonymous"
+    integrity="sha384-6pS1WSZJY7wOk6qQTa9C9U2W1/qzqL7iYoMil7qn9KFeN5fZDAwIExgCd7U5AH+X"></script>
+<script src="https://songguokr.com/nexus-ui/v2.105.0/js/nexus-all.js" crossorigin="anonymous" integrity="sha384-fRAjgmBnvd68MM6K7yo1l9Z8fvlO65+7ceRlIJVay+FtT1nDb/0LG4RlLAECXaer" crossorigin="anonymous"></script>
+<script src="https://songguokr.com/nexus-ui/v2.105.0/js/components/nux-login-page-helpers.js" crossorigin="anonymous" integrity="sha384-Vf8bse89ucCInOoQtKstUsSEgFH/58+xo8gXFaGSyXGWem/xG7760SBsxcWH2y15" crossorigin="anonymous"></script>
+<script src="https://songguokr.com/nexus-ui/v2.105.0/js/components/nux-login-page-template.js" crossorigin="anonymous" integrity="sha384-IPuaqXHJkBIhqFPpLBlcfr66omZngAQ4WD3hDWjUTW/AI3pF+ZycM7Ahby1aGGwE" crossorigin="anonymous"></script>
+<script src="https://songguokr.com/nexus-ui/v2.105.0/js/components/nux-login-page.js" crossorigin="anonymous" integrity="sha384-3EcQUVAmoF0ayQBFiMIUJCN4nhtb8kJrBMmLSBjrS03yq4Mkc8yS/tCCw/OyMT0r" crossorigin="anonymous"></script>
+<script>
+(function () {
+  const BASE = (window.PATH_PREFIX || '') + '/api/3d';
+  const AUTH_BASE = (window.PATH_PREFIX || '') + '/api/auth';
+  const CSP_META = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' cdn.jsdmirror.com; style-src \'unsafe-inline\'; img-src data:; connect-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'">';
+  const http = window.NexusApi.create({
+    baseUrl: BASE,
+    tokenKey: 'uc_access_token',
+    refreshTokenKey: 'uc_refresh_token',
+    refreshUrl: AUTH_BASE + '/refresh',
+    timeout: 180000,
+    maxRetry: 1,
+    dualStorage: true,
+    onUnauthorized: function () { app.authState = 'anon'; },
+  });
+  const authHttp = window.NexusApi.create({
+    baseUrl: AUTH_BASE,
+    tokenKey: 'uc_access_token',
+    refreshTokenKey: 'uc_refresh_token',
+    refreshUrl: AUTH_BASE + '/refresh',
+    timeout: 60000,
+    maxRetry: 1,
+    dualStorage: true,
+    onUnauthorized: function () { app.authState = 'anon'; },
+  });
+
+  function wrapSandbox(html) {
+    const injected = html.includes('<head>') ? html.replace('<head>', '<head>' + CSP_META) : CSP_META + html;
+    return injected;
+  }
+
+  window.ThreedViewer = {
+    mount: function (el, glbUrl) {
+      import('https://cdn.jsdmirror.com/npm/three@0.170.0/build/three.module.js').then(async (T) => {
+        const { OrbitControls } = await import('https://cdn.jsdmirror.com/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js');
+        const { GLTFLoader } = await import('https://cdn.jsdmirror.com/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js');
+        const W = el.clientWidth || 800, H = el.clientHeight || 440;
+        const renderer = new T.WebGLRenderer({ antialias: true });
+        renderer.setSize(W, H);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        el.innerHTML = '';
+        el.appendChild(renderer.domElement);
+        const scene = new T.Scene();
+        scene.background = new T.Color(0xeef1f8);
+        const camera = new T.PerspectiveCamera(45, W / H, 0.01, 100);
+        const key = new T.DirectionalLight(0xffffff, 2.2); key.position.set(3, 5, 4); scene.add(key);
+        scene.add(new T.AmbientLight(0xffffff, 1.1));
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        const loader = new GLTFLoader();
+        loader.load(glbUrl, function (gltf) {
+          const model = gltf.scene;
+          const box = new T.Box3().setFromObject(model);
+          const size = box.getSize(new T.Vector3()).length() || 1;
+          const center = box.getCenter(new T.Vector3());
+          model.position.sub(center);
+          scene.add(model);
+          camera.position.set(size * 0.8, size * 0.6, size * 0.9);
+          camera.lookAt(0, 0, 0);
+          controls.target.set(0, 0, 0);
+          (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+        }, undefined, function () { el.innerHTML = '<p style="padding:30px;color:#c0392b">模型加载失败</p>'; });
+      });
+    },
+  };
+
+  const app = window.app = new Vue({
+    el: '#app',
+    data: function () {
+      return {
+        authState: 'checking',
+        displayName: '',
+        prompt: '',
+        busy: false,
+        stage: null,
+        loadingText: '正在路由…',
+        errorText: '',
+        sandboxHtml: '',
+        previewUrl: '',
+        glbUrl: '',
+        assetTaskId: null,
+        pollTimer: null,
+        assetCredits: 30,
+        chips: [
+          'DNA 双螺旋结构演示，可旋转',
+          '太阳系八大行星轨道示意',
+          '一个可拆解的牛顿摆',
+          '一只戴帽子的柴犬手办',
+        ],
+      };
+    },
+    methods: {
+      onAuthed: function () { this.authState = 'checking'; this.fetchMe(); },
+      fetchMe: async function () {
+        try {
+          const me = await authHttp.get('/me');
+          const d = me && me.data ? me.data : me;
+          this.displayName = (d && (d.nickname || d.username || d.user_id)) || '用户';
+          this.authState = 'authed';
+        } catch (e) { this.authState = 'anon'; }
+      },
+      logout: async function () {
+        try { await authHttp.post('/logout', {}); } catch (e) {}
+        try { localStorage.removeItem('uc_access_token'); sessionStorage.removeItem('uc_access_token'); } catch (e) {}
+        this.authState = 'anon';
+      },
+      setLoading: function (t) { this.stage = 'loading'; this.loadingText = t; },
+      generate: async function (forceRoute) {
+        const text = this.prompt.trim();
+        if (!text || this.busy) return;
+        this.busy = true;
+        this.stopPoll();
+        try {
+          const payload = { prompt: text };
+          if (forceRoute) payload.force_route = forceRoute;
+          this.setLoading(forceRoute === 'asset' ? '正在生成概念预览图…' : '正在路由与生成…');
+          const res = await http.post('/generate', payload);
+          const d = res && res.data ? res.data : res;
+          if (d.route === 'programmatic') {
+            this.sandboxHtml = wrapSandbox(d.html);
+            this.stage = 'programmatic';
+          } else if (d.route === 'asset') {
+            this.assetTaskId = d.task_id;
+            this.previewUrl = d.preview_url;
+            this.stage = 'asset_preview';
+          } else { this.showError(d.reason || '未能识别 3D 需求'); }
+        } catch (e) { this.showError(this.extractErr(e)); }
+        this.busy = false;
+      },
+      reroute: function (route) { this.generate(route); },
+      regenPreview: function () { this.generate('asset'); },
+      confirmAsset: async function () {
+        if (!this.assetTaskId || this.busy) return;
+        this.busy = true;
+        try {
+          await http.post('/confirm', { task_id: this.assetTaskId });
+          this.stage = 'asset_running';
+          this.startPoll();
+        } catch (e) { this.showError(this.extractErr(e)); }
+        this.busy = false;
+      },
+      startPoll: function () {
+        this.stopPoll();
+        this.pollTimer = setInterval(async () => {
+          try {
+            const res = await http.get('/task/' + this.assetTaskId);
+            const d = res && res.data ? res.data : res;
+            if (d.status === 'success') {
+              this.stopPoll();
+              const glb = BASE + '/assets/' + d.glb_file;
+              this.glbUrl = glb;
+              this.stage = 'asset_done';
+              this.$nextTick(() => {
+                const el = this.$refs.glCanvas;
+                if (el) window.ThreedViewer.mount(el, glb);
+              });
+            } else if (d.status === 'failed') {
+              this.stopPoll();
+              this.showError(d.error || '生成失败');
+            }
+          } catch (e) {}
+        }, 4000);
+      },
+      stopPoll: function () { if (this.pollTimer) { clearInterval(this.pollTimer); this.pollTimer = null; } },
+      showError: function (t) { this.errorText = t; this.stage = 'error'; },
+      extractErr: function (e) {
+        const d = e && e.data ? e.data : (e && e.body ? e.body : e);
+        return (d && (d.detail || d.message)) || (typeof d === 'string' ? d : '请求失败，请稍后重试');
+      },
+    },
+    mounted: function () { this.fetchMe(); },
+  });
+})();
+</script>
+</body>
+</html>

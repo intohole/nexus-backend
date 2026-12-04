@@ -33,6 +33,7 @@ _REEXPORTS: dict[str, str] = {
     "get_current_user_or_anon_lax": "nexus.auth_anon",
     "get_current_user_or_anon_optional": "nexus.auth_anon",
     "create_auth_router": "nexus.auth_routes",
+    "create_three_d_router": "nexus.three_d_api",
     "AutomationContext": "nexus.automation",
     "AutomationEngine": "nexus.automation",
     "AutomationResult": "nexus.automation",
