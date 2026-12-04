@@ -53,6 +53,7 @@ TASK_BUDGETS: dict[str, TaskBudget] = {
                          thinking=True, thinking_budget=2500),
     "research": TaskBudget(max_tokens=2000, temperature=0.3, output_mode=OutputMode.DEFAULT, thinking=False),
     "ppt": TaskBudget(max_tokens=3000, temperature=0.4, output_mode=OutputMode.JSON, thinking=False),
+    "three_d_write": TaskBudget(max_tokens=8000, temperature=0.4, output_mode=OutputMode.DEFAULT, thinking=False),
 }
 
 def resolve_effective_budget(
@@ -98,6 +99,9 @@ TASK_ALIASES: dict[str, str] = {
     # 直传 max_tokens 无通道（包装层/nexus extract 均无此形参）=TypeError
     # 生产死链 14 天。
     "interview_report": "extraction",
+    # threeD 双通道（一句话→3D）：classify 单跳三分类归 classify 族；
+    # write=自包含 three.js HTML 大输出独立档（12000 字符帽 ≈ max_tokens 8000）
+    "three_d_classify": "classify",
 }
 
 TASK_NEUTRAL_VALUES: frozenset[str] = frozenset({
