@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional, Union
 
@@ -294,6 +294,7 @@ def register_backup_job(
     max_total_bytes: Optional[int] = None,
     keep_elder: Optional[int] = None,
     elder_interval_days: Optional[float] = None,
+    first_run_delay_seconds: Optional[int] = 60,
 ):
     from nexus.scheduler import get_scheduler
 
@@ -308,8 +309,12 @@ def register_backup_job(
         except Exception:
             logger.exception("continuous backup job crashed")
 
-    get_scheduler().add_interval_job(_job, job_id=job_id, hours=interval_hours)
-    _job()
+    if first_run_delay_seconds is None:
+        get_scheduler().add_interval_job(_job, job_id=job_id, hours=interval_hours)
+        _job()
+    else:
+        deferred = datetime.now() + timedelta(seconds=int(first_run_delay_seconds))
+        get_scheduler().add_interval_job(_job, job_id=job_id, hours=interval_hours, next_run_time=deferred)
     return get_scheduler()
 
 

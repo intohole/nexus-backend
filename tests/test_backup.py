@@ -102,10 +102,11 @@ def test_register_backup_job_wires_scheduler(src_db: Path, tmp_path: Path, monke
     captured: dict = {}
 
     class FakeScheduler:
-        def add_interval_job(self, job, job_id: str, hours: int) -> None:
+        def add_interval_job(self, job, job_id: str, hours: int, **kwargs: object) -> None:
             captured["job"] = job
             captured["job_id"] = job_id
             captured["hours"] = hours
+            captured["kwargs"] = kwargs
 
     import nexus.scheduler as scheduler_module
     monkeypatch.setattr(scheduler_module, "get_scheduler", lambda: FakeScheduler())
@@ -115,6 +116,7 @@ def test_register_backup_job_wires_scheduler(src_db: Path, tmp_path: Path, monke
     assert isinstance(result, FakeScheduler)
     assert captured["job_id"] == "db-continuous-backup"
     assert captured["hours"] == 6
+    assert "next_run_time" in captured["kwargs"]
     captured["job"]()
 
 
@@ -122,7 +124,7 @@ def test_register_backup_job_custom_job_id(src_db: Path, tmp_path: Path, monkeyp
     captured: dict = {}
 
     class FakeScheduler:
-        def add_interval_job(self, job, job_id: str, hours: int) -> None:
+        def add_interval_job(self, job, job_id: str, hours: int, **kwargs: object) -> None:
             captured["job_id"] = job_id
 
     import nexus.scheduler as scheduler_module
@@ -346,7 +348,7 @@ def test_register_drill_job_wires_scheduler(src_db: Path, tmp_path: Path, monkey
     captured: dict = {}
 
     class FakeScheduler:
-        def add_interval_job(self, job, job_id: str, hours: int) -> None:
+        def add_interval_job(self, job, job_id: str, hours: int, **kwargs: object) -> None:
             captured["job_id"] = job_id
             captured["hours"] = hours
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.230.0] - 2026-12-05
+
+### S253 全舰队冷启动修复窗——register_backup_job deferred 首跑（PC1 直兑，详录 offpeak/rounds/2026-12-05-s253-coldstart-deferred-fix.md）
+
+- **fix(backup) 冷启动 fleet-wide 病灶根修**：`register_backup_job` 旧形态注册后**立即同步首跑 `_job()`**（nexus/backup.py:312）——31/36 仓 lifespan 启动时同步执行「VACUUM INTO 备份+integrity+表行数对账」，master 23min 挂账=该范式×514M 大库放大（S252 census 定谳 fleet-wide 范式非孤例）。新参数 `first_run_delay_seconds: Optional[int] = 60`：默认 deferred——首跑经 APScheduler `next_run_time=now+60s` 由 scheduler 线程池执行，lifespan 注册点零阻塞（本地真 uvicorn 三段分层：immediate lifespan 段 318ms/50MB vs deferred 42ms·5.5ms/MB 线性读数档 out/s253/readings.md）；`None`=显式 opt-out 回 legacy 立即同步首跑（S169 F1「重启重置计时死循环」四仓 stale 26-49h 教训语义保留为 opt-in 形态，lessons #274 判据①新鲜度锚定重启时刻不变——deferred 仅延后 60s 执行，部署重启窗快照锚点语义保持）。31 业务仓经 BackupShim 单源零改动自动受益；wal_governance/backup_drill 两原语不动（本就只注册）。
+- **test**：+4 守底 tests/test_backup_deferred_first_run.py（默认 deferred 零同步备份+next_run_time≈now+60s+显式 delay 透传+None 保留 legacy 立即语义含产物/行数断言）；test_backup_first_run.py 两用例显式传 None（legacy 契约显式化）；test_backup.py/test_backup_shim.py 三处 FakeScheduler 签名对齐真接口（**kwargs）+wires 断言补 next_run_time。全量 1712 passed+1 skip；mypy 6→6 零新增（全存量）；ruff 净；backup.py 358 行门内。
+- **随版收编注记**：`nexus:create_three_d_router` 包根公开面随 24fdcbe（3D 能力收编中间件端点工厂）于本版首次放出登记。
+
 ## [1.229.0] - 2026-12-04
 
 ### r292 check-permission 降级缓存修正型（r289 遗留#1/R5 直兑，详录 docs/rounds/middleware/rounds/r292.md）

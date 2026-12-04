@@ -25,6 +25,8 @@ _GOLDEN = frozenset((
     "CircuitBreakerOpenError",
     "CircuitState",
     "BusinessConfig",
+    # 24fdcbe：3D 能力收编中间件端点工厂（S253 发版窗随版登记）
+    "create_three_d_router",
     "register_business_configs",
     "CostBudget",
     "CostBudgetExceededError",
