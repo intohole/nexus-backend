@@ -8,12 +8,12 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
-from cachetools import TTLCache
 from fastapi import Depends, Header, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from nexus.auth import extract_bearer_token, get_auth_deps
 from nexus.logging import get_logger
+from nexus.utils.cache import SyncTTLCache
 
 logger = get_logger("nexus.permissions")
 
@@ -31,7 +31,7 @@ PERM_CACHE_MAXSIZE: int = 10000
 
 class PermissionDependencies:
     def __init__(self) -> None:
-        self._perm_cache: TTLCache = TTLCache(maxsize=PERM_CACHE_MAXSIZE, ttl=PERM_CACHE_TTL)
+        self._perm_cache: SyncTTLCache = SyncTTLCache(default_ttl=PERM_CACHE_TTL, max_size=PERM_CACHE_MAXSIZE)
 
     async def user_has_permission(
         self,
@@ -93,7 +93,7 @@ API_KEY_CACHE_MAXSIZE: int = 5000
 
 class ApiKeyDependencies:
     def __init__(self) -> None:
-        self._cache: TTLCache = TTLCache(maxsize=API_KEY_CACHE_MAXSIZE, ttl=API_KEY_CACHE_TTL)
+        self._cache: SyncTTLCache = SyncTTLCache(default_ttl=API_KEY_CACHE_TTL, max_size=API_KEY_CACHE_MAXSIZE)
 
     async def verify(self, api_key: str, scope: Optional[str] = None) -> Optional[dict[str, object]]:
         cache_key = f"{await _hash_token(api_key)}:{scope or '*'}"

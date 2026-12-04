@@ -18,13 +18,13 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Generic, Optional, TypeVar
 
-from cachetools import TTLCache
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from nexus.auth import DELEGATION_HEADER, AuthDependencies, _DELEGATED_ID_RE, get_auth_deps
+from nexus.auth import _DELEGATED_ID_RE, DELEGATION_HEADER, AuthDependencies, get_auth_deps
 from nexus.context import set_request_context
+from nexus.utils.cache import SyncTTLCache
 
 logger = logging.getLogger("nexus.user_auth")
 
@@ -91,7 +91,7 @@ def create_user_auth(
     create_from_uc(db, uc_user_id, uc_user) -> User（首次登录建影子用户，可附带建档副作用）
     apply_uc_update(db, user, uc_user) -> bool（可选：登录时回写昵称/头像等，返回是否变更）
     """
-    _cache: TTLCache = TTLCache(maxsize=cache_size, ttl=cache_ttl)
+    _cache: SyncTTLCache = SyncTTLCache(default_ttl=cache_ttl, max_size=cache_size)
 
     async def _validate(token: str) -> dict:
         deps = get_auth_deps()

@@ -6,7 +6,6 @@ import time
 import uuid
 from typing import Awaitable, Callable, Optional
 
-from cachetools import TTLCache
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -14,6 +13,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from nexus.config import NexusConfig, get_settings
 from nexus.context import set_request_context
 from nexus.logging import get_logger
+from nexus.utils.cache import SyncTTLCache
 
 REQUEST_ID_HEADER: str = "X-Request-ID"
 
@@ -25,7 +25,7 @@ class TokenCache:
     """
 
     def __init__(self, maxsize: int = 500, ttl: int = 60) -> None:
-        self._cache: TTLCache = TTLCache(maxsize=maxsize, ttl=ttl)
+        self._cache: SyncTTLCache = SyncTTLCache(default_ttl=ttl, max_size=maxsize)
 
     @staticmethod
     def _key(token: str) -> str:

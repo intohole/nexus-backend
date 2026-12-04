@@ -5,9 +5,8 @@ import hashlib
 import os
 from typing import Optional
 
-from cachetools import TTLCache
-
 from nexus.llm_config import resolve_app_name
+from nexus.utils.cache import SyncTTLCache
 
 _DEFAULT_MAXSIZE = int(os.environ.get("NEXUS_VISION_CACHE_MAXSIZE", "128"))
 _DEFAULT_TTL = int(os.environ.get("NEXUS_VISION_CACHE_TTL", "300"))
@@ -15,7 +14,7 @@ _DEFAULT_TTL = int(os.environ.get("NEXUS_VISION_CACHE_TTL", "300"))
 
 class VisionCache:
     def __init__(self, maxsize: int = _DEFAULT_MAXSIZE, ttl: int = _DEFAULT_TTL) -> None:
-        self._store: TTLCache = TTLCache(maxsize=maxsize, ttl=ttl)
+        self._store: SyncTTLCache = SyncTTLCache(default_ttl=ttl, max_size=maxsize)
 
     @staticmethod
     def make_key(

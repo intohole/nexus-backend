@@ -162,7 +162,7 @@ class TestSyncTTLCache:
         assert "k" not in cache
         assert "missing" not in cache
 
-    def test_dict_protocol_cachetools_dropin_shape(self):
+    def test_dict_protocol_shape(self):
         cache = SyncTTLCache(default_ttl=60, max_size=3)
         for i in range(4):
             cache[f"k{i}"] = i
@@ -170,6 +170,39 @@ class TestSyncTTLCache:
         assert cache["k1"] == 1
         del cache["k1"]
         assert "k1" not in cache
+
+    def test_mapping_views_snapshot(self):
+        cache = SyncTTLCache(default_ttl=60)
+        cache["a"] = 1
+        cache["b"] = 2
+        assert len(cache) == 2
+        assert sorted(cache.keys()) == ["a", "b"]
+        assert sorted(cache.values()) == [1, 2]
+        assert dict(cache.items()) == {"a": 1, "b": 2}
+        cache["b"] = 3
+        assert sorted(cache.values()) == [1, 3]
+
+    def test_pop_returns_value_and_deletes(self):
+        cache = SyncTTLCache(default_ttl=60)
+        cache["a"] = 1
+        assert cache.pop("a") == 1
+        assert "a" not in cache
+        assert cache.pop("a") is None
+        assert cache.pop("missing", "fb") == "fb"
+
+    def test_pop_expired_returns_default(self):
+        cache = SyncTTLCache(default_ttl=0.05)
+        cache["a"] = 1
+        time.sleep(0.08)
+        assert cache.pop("a", "fb") == "fb"
+        assert len(cache) == 0
+
+    def test_len_reflects_eviction(self):
+        cache = SyncTTLCache(default_ttl=60, max_size=2)
+        cache["a"] = 1
+        cache["b"] = 2
+        cache["c"] = 3
+        assert len(cache) == 2
 
 
 class TestTokenBucket:

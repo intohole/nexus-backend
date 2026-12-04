@@ -9,7 +9,7 @@ import hashlib
 import json
 from typing import Optional
 
-from cachetools import TTLCache
+from nexus.utils.cache import SyncTTLCache
 
 _DEFAULT_MAXSIZE: int = 256
 _DEFAULT_TTL: int = 3600  # 1 hour
@@ -22,7 +22,7 @@ class PromptCache:
     """
 
     def __init__(self, maxsize: int = _DEFAULT_MAXSIZE, ttl: int = _DEFAULT_TTL) -> None:
-        self._store: TTLCache = TTLCache(maxsize=maxsize, ttl=ttl)
+        self._store: SyncTTLCache = SyncTTLCache(default_ttl=ttl, max_size=maxsize)
 
     @staticmethod
     def make_messages_key(

@@ -5,9 +5,11 @@ import asyncio
 import threading
 import time
 from collections import OrderedDict
-from typing import Awaitable, Callable, Hashable, Optional
+from typing import Awaitable, Callable, Generic, Hashable, Optional, TypeVar
 
 _MISSING: object = object()
+
+T = TypeVar("T")
 
 
 class MemoryCache:
@@ -117,7 +119,7 @@ class MemoryCache:
         return value
 
 
-class SyncTTLCache:
+class SyncTTLCache(Generic[T]):
     """线程安全同步缓存：逐键 TTL + LRU 容量上限。
 
     与 MemoryCache（asyncio.Lock，限事件循环）不同构：本类用 threading.Lock
@@ -128,12 +130,12 @@ class SyncTTLCache:
     def __init__(self, default_ttl: float = 30.0, max_size: int = 5000) -> None:
         self._default_ttl: float = default_ttl
         self._max_size: int = max_size
-        self._data: OrderedDict[Hashable, tuple[object, float]] = OrderedDict()
+        self._data: OrderedDict[Hashable, tuple[T, float]] = OrderedDict()
         self._lock: threading.Lock = threading.Lock()
         self._hits: int = 0
         self._misses: int = 0
 
-    def get(self, key: Hashable, default: object = None) -> object:
+    def get(self, key: Hashable, default: Optional[T] = None) -> Optional[T]:
         with self._lock:
             item = self._data.get(key)
             if item is None:
@@ -148,14 +150,14 @@ class SyncTTLCache:
             self._hits += 1
             return value
 
-    def __getitem__(self, key: Hashable) -> object:
+    def __getitem__(self, key: Hashable) -> T:
         sentinel: object = object()
-        value = self.get(key, sentinel)
+        value = self.get(key, sentinel)  # type: ignore[arg-type]
         if value is sentinel:
             raise KeyError(key)
-        return value
+        return value  # type: ignore[return-value]
 
-    def __setitem__(self, key: Hashable, value: object) -> None:
+    def __setitem__(self, key: Hashable, value: T) -> None:
         self.set(key, value)
 
     def __delitem__(self, key: Hashable) -> None:
@@ -164,9 +166,35 @@ class SyncTTLCache:
 
     def __contains__(self, key: object) -> bool:
         sentinel: object = object()
-        return self.get(key, sentinel) is not sentinel
+        return self.get(key, sentinel) is not sentinel  # type: ignore[arg-type]
 
-    def set(self, key: Hashable, value: object, ttl: Optional[float] = None) -> None:
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._data)
+
+    def keys(self) -> list[Hashable]:
+        with self._lock:
+            return list(self._data.keys())
+
+    def values(self) -> list[T]:
+        with self._lock:
+            return [v for v, _ in self._data.values()]
+
+    def items(self) -> list[tuple[Hashable, T]]:
+        with self._lock:
+            return [(k, v) for k, (v, _) in self._data.items()]
+
+    def pop(self, key: Hashable, default: Optional[T] = None) -> Optional[T]:
+        with self._lock:
+            item = self._data.pop(key, None)
+        if item is None:
+            return default
+        value, expires = item
+        if expires <= time.monotonic():
+            return default
+        return value
+
+    def set(self, key: Hashable, value: T, ttl: Optional[float] = None) -> None:
         expires = time.monotonic() + (self._default_ttl if ttl is None else ttl)
         with self._lock:
             if key not in self._data and len(self._data) >= self._max_size:
@@ -204,11 +232,11 @@ class SyncTTLCache:
         with self._lock:
             return self._evict_expired_locked()
 
-    def get_or_set(self, key: Hashable, factory: Callable[[], object], ttl: Optional[float] = None) -> object:
-        cached: object = self.get(key, _MISSING)
+    def get_or_set(self, key: Hashable, factory: Callable[[], T], ttl: Optional[float] = None) -> T:
+        cached = self.get(key, _MISSING)  # type: ignore[arg-type]
         if cached is not _MISSING:
-            return cached
-        value: object = factory()
+            return cached  # type: ignore[return-value]
+        value: T = factory()
         self.set(key, value, ttl=ttl)
         return value
 
