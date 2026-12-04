@@ -205,6 +205,93 @@ class TestSyncTTLCache:
         assert len(cache) == 2
 
 
+class TestSyncTTLCacheStale:
+    def test_stale_disabled_by_default(self):
+        cache = SyncTTLCache(default_ttl=60)
+        cache.set("k", 1)
+        time.sleep(0)
+        assert cache.stale_get("k") == 1
+        cache = SyncTTLCache(default_ttl=0.05)
+        cache.set("k", 1)
+        time.sleep(0.08)
+        assert cache.get("k") is None
+        assert cache.stale_get("k", "fb") == "fb"
+
+    def test_stale_get_returns_value_after_primary_expired(self):
+        cache = SyncTTLCache(default_ttl=0.05, stale_ttl=10)
+        cache.set("k", "v")
+        time.sleep(0.08)
+        assert cache.get("k") is None
+        assert cache.stale_get("k") == "v"
+
+    def test_stale_get_missed_beyond_stale_window(self):
+        cache = SyncTTLCache(default_ttl=0.05, stale_ttl=0.08)
+        cache.set("k", "v")
+        time.sleep(0.12)
+        assert cache.get("k") is None
+        assert cache.stale_get("k", "fb") == "fb"
+
+    def test_get_expiry_keeps_stale_layer(self):
+        cache = SyncTTLCache(default_ttl=0.05, stale_ttl=10)
+        cache.set("k", "v")
+        time.sleep(0.08)
+        assert cache.get("k") is None
+        assert cache.stale_get("k") == "v"
+        assert cache.get("k") is None
+
+    def test_delete_clears_both_layers(self):
+        cache = SyncTTLCache(default_ttl=0.05, stale_ttl=10)
+        cache.set("k", "v")
+        assert cache.delete("k") is True
+        time.sleep(0.08)
+        assert cache.stale_get("k", "fb") == "fb"
+
+    def test_pop_clears_stale_layer(self):
+        cache = SyncTTLCache(default_ttl=0.05, stale_ttl=10)
+        cache.set("k", "v")
+        assert cache.pop("k") == "v"
+        time.sleep(0.08)
+        assert cache.stale_get("k", "fb") == "fb"
+
+    def test_overwrite_refreshes_stale_expiry(self):
+        cache = SyncTTLCache(default_ttl=0.05, stale_ttl=0.1)
+        cache.set("k", "old")
+        time.sleep(0.06)
+        cache.set("k", "new")
+        time.sleep(0.06)
+        assert cache.get("k") is None
+        assert cache.stale_get("k") == "new"
+
+    def test_invalidate_clears_stale_layer(self):
+        cache = SyncTTLCache(default_ttl=0.05, stale_ttl=10)
+        cache.set("kb:1", 1)
+        cache.set("kb:2", 2)
+        cache.set("other", 3)
+        assert cache.invalidate("kb:") == 2
+        time.sleep(0.08)
+        assert cache.stale_get("kb:1", "fb") == "fb"
+        assert cache.stale_get("other") == 3
+        cache.invalidate()
+        assert cache.stale_get("other", "fb") == "fb"
+
+    def test_stale_layer_respects_capacity(self):
+        cache = SyncTTLCache(default_ttl=60, max_size=2, stale_ttl=10)
+        cache.set("a", 1)
+        cache.set("b", 2)
+        cache.set("c", 3)
+        assert cache.stale_get("c") == 3
+        assert cache.stale_get("a", "fb") == "fb"
+        assert cache.stale_get("b") == 2
+
+    def test_cleanup_sweeps_stale_layer(self):
+        cache = SyncTTLCache(default_ttl=0.05, stale_ttl=0.08)
+        cache.set("a", 1)
+        cache.set("b", 2)
+        time.sleep(0.12)
+        assert cache.cleanup() >= 2
+        assert cache.stale_get("a", "fb") == "fb"
+
+
 class TestTokenBucket:
     def test_initial_full_capacity(self):
         bucket = TokenBucket(capacity=5, refill_rate=100)

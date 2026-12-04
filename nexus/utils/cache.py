@@ -125,12 +125,18 @@ class SyncTTLCache(Generic[T]):
     与 MemoryCache（asyncio.Lock，限事件循环）不同构：本类用 threading.Lock
     与 monotonic 时钟，供同步路径、线程池与测试上下文使用。get 未命中与
     已过期均返回 default；容量满时先清过期条目再按 LRU 淘汰。
+
+    stale_ttl 启用双层存储：set 同步写 stale 层（TTL=stale_ttl），主层过期
+    后 stale_get 仍可在窗内读回旧值，供「查询失败回退上次真值」类消费
+    （r292 permissions 降级缓存）。默认 None 不启用，get/set 行为零变化。
     """
 
-    def __init__(self, default_ttl: float = 30.0, max_size: int = 5000) -> None:
+    def __init__(self, default_ttl: float = 30.0, max_size: int = 5000, stale_ttl: Optional[float] = None) -> None:
         self._default_ttl: float = default_ttl
+        self._stale_ttl: Optional[float] = stale_ttl
         self._max_size: int = max_size
         self._data: OrderedDict[Hashable, tuple[T, float]] = OrderedDict()
+        self._stale_data: OrderedDict[Hashable, tuple[T, float]] = OrderedDict()
         self._lock: threading.Lock = threading.Lock()
         self._hits: int = 0
         self._misses: int = 0
@@ -148,6 +154,28 @@ class SyncTTLCache(Generic[T]):
                 return default
             self._data.move_to_end(key)
             self._hits += 1
+            return value
+
+    def stale_get(self, key: Hashable, default: Optional[T] = None) -> Optional[T]:
+        """读值容忍过期：主层活值优先，未命中再读 stale 层（stale_ttl 窗内
+        的过期旧值，超窗即删）。stale_ttl 未启用时等价 get。"""
+        with self._lock:
+            item = self._data.get(key)
+            if item is not None:
+                value, expires = item
+                if expires > time.monotonic():
+                    self._data.move_to_end(key)
+                    return value
+            if self._stale_ttl is None:
+                return default
+            item = self._stale_data.get(key)
+            if item is None:
+                return default
+            value, expires = item
+            if expires <= time.monotonic():
+                del self._stale_data[key]
+                return default
+            self._stale_data.move_to_end(key)
             return value
 
     def __getitem__(self, key: Hashable) -> T:
@@ -187,6 +215,7 @@ class SyncTTLCache(Generic[T]):
     def pop(self, key: Hashable, default: Optional[T] = None) -> Optional[T]:
         with self._lock:
             item = self._data.pop(key, None)
+            self._stale_data.pop(key, None)
         if item is None:
             return default
         value, expires = item
@@ -203,13 +232,18 @@ class SyncTTLCache(Generic[T]):
             self._data.move_to_end(key)
             while len(self._data) > self._max_size:
                 self._data.popitem(last=False)
+            if self._stale_ttl is not None:
+                self._stale_data[key] = (value, time.monotonic() + self._stale_ttl)
+                self._stale_data.move_to_end(key)
+                while len(self._stale_data) > self._max_size:
+                    self._stale_data.popitem(last=False)
 
     def delete(self, key: Hashable) -> bool:
         with self._lock:
-            if key in self._data:
-                del self._data[key]
-                return True
-            return False
+            found: bool = key in self._data
+            self._data.pop(key, None)
+            self._stale_data.pop(key, None)
+            return found
 
     def invalidate(self, prefix: Optional[str] = None) -> int:
         """前缀批量失效；prefix 为 None 时清空全量。返回清除条数。"""
@@ -217,20 +251,23 @@ class SyncTTLCache(Generic[T]):
             if prefix is None:
                 count: int = len(self._data)
                 self._data.clear()
+                self._stale_data.clear()
                 return count
             stale: list[Hashable] = [k for k in self._data if isinstance(k, str) and k.startswith(prefix)]
             for k in stale:
                 del self._data[k]
+                self._stale_data.pop(k, None)
             return len(stale)
 
     def clear(self) -> None:
         with self._lock:
             self._data.clear()
+            self._stale_data.clear()
 
     def cleanup(self) -> int:
-        """主动清扫全部过期条目，返回清除条数。"""
+        """主动清扫全部过期条目（含 stale 层），返回清除条数。"""
         with self._lock:
-            return self._evict_expired_locked()
+            return self._evict_expired_locked() + self._evict_stale_expired_locked()
 
     def get_or_set(self, key: Hashable, factory: Callable[[], T], ttl: Optional[float] = None) -> T:
         cached = self.get(key, _MISSING)  # type: ignore[arg-type]
@@ -261,4 +298,13 @@ class SyncTTLCache(Generic[T]):
         expired: list[Hashable] = [k for k, (_, e) in self._data.items() if e <= now]
         for k in expired:
             del self._data[k]
+        return len(expired)
+
+    def _evict_stale_expired_locked(self) -> int:
+        if not self._stale_data:
+            return 0
+        now: float = time.monotonic()
+        expired: list[Hashable] = [k for k, (_, e) in self._stale_data.items() if e <= now]
+        for k in expired:
+            del self._stale_data[k]
         return len(expired)

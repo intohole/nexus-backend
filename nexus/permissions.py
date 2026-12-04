@@ -26,12 +26,29 @@ async def _hash_token(token: str) -> str:
 
 
 PERM_CACHE_TTL: int = 30
+PERM_CACHE_STALE_TTL: int = 300
 PERM_CACHE_MAXSIZE: int = 10000
 
 
 class PermissionDependencies:
+    """UC check-permission 降级缓存（r289 R5/r292 修正型）。
+
+    失败三态分类：UC 正常应答（success=True）=确定性判定，正/负均写缓存；
+    UC success=False（token 失效类）=确定性负判定写缓存；仅 SDK 异常（网络/
+    超时/5xx）=非确定性——禁写缓存（根治 False 冻结：权限为 True 的用户在
+    UC 瞬断窗被误拒 30s），且仅回退 stale 正值（负值不 stale，防暂态失败窗
+    固化拒绝）。
+
+    撤权窗声明（r289 R4）：正常窗=PERM_CACHE_TTL（30s）；UC 故障窗内正值
+    stale 回退窗=PERM_CACHE_STALE_TTL（300s），撤权生效延迟上限即后者。
+    """
+
     def __init__(self) -> None:
-        self._perm_cache: SyncTTLCache = SyncTTLCache(default_ttl=PERM_CACHE_TTL, max_size=PERM_CACHE_MAXSIZE)
+        self._perm_cache: SyncTTLCache[bool] = SyncTTLCache(
+            default_ttl=PERM_CACHE_TTL,
+            max_size=PERM_CACHE_MAXSIZE,
+            stale_ttl=PERM_CACHE_STALE_TTL,
+        )
 
     async def user_has_permission(
         self,
@@ -50,20 +67,29 @@ class PermissionDependencies:
         cache_key = f"{await _hash_token(credentials.credentials)}:{permission_code}"
         cached = self._perm_cache.get(cache_key)
         if cached is not None:
-            return bool(cached)
+            return cached
         sdk = await get_auth_deps().get_sdk()
-        has = False
-        if sdk is not None:
-            try:
-                perm_result = await sdk.check_permission(
-                    credentials.credentials, permission_code
+        if sdk is None:
+            return False
+        try:
+            perm_result = await sdk.check_permission(
+                credentials.credentials, permission_code
+            )
+        except Exception as exc:
+            logger.warning("Permission check failed: %s", str(exc))
+            stale = self._perm_cache.stale_get(cache_key)
+            if stale is True:
+                logger.warning(
+                    "Permission stale fallback (UC degraded): code=%s", permission_code
                 )
-                if perm_result.get("success"):
-                    has = bool(perm_result.get("data", {}).get("has_permission", False))
-            except Exception as exc:
-                logger.warning("Permission check failed: %s", str(exc))
-        self._perm_cache[cache_key] = has or False
-        return has
+                return True
+            return False
+        if perm_result.get("success"):
+            has = bool(perm_result.get("data", {}).get("has_permission", False))
+            self._perm_cache[cache_key] = has
+            return has
+        self._perm_cache[cache_key] = False
+        return False
 
     async def get_user_org_id(self, credentials: object) -> Optional[str]:
         if credentials is None:

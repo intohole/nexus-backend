@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.229.0] - 2026-12-04
+
+### r292 check-permission 降级缓存修正型（r289 遗留#1/R5 直兑，详录 docs/rounds/middleware/rounds/r292.md）
+
+- **fix(permissions) 失败三态分类根治 False 冻结缺陷**：`user_has_permission` 旧形态在 SDK 异常路径把 `has=False` 写进缓存固化 30s（权限为 True 的用户在 UC 瞬断窗被误拒）——修正为三态：UC 正常应答（success=True）=确定性判定正/负均写缓存；UC success=False（token 失效类）=确定性负判定写缓存；仅 SDK 异常（网络/超时/5xx）=非确定性，禁写缓存且仅回退 stale 正值（负值不 stale，防暂态失败窗固化拒绝）。
+- **feat(utils.cache) SyncTTLCache 双层存储 `stale_get`**：构造参数 `stale_ttl`（默认 None 不启用，get/set 行为零变化）；set 同步写 stale 层，`stale_get` 主层活值优先、miss 后读 stale 层（窗内过期旧值）；delete/pop/invalidate/clear/cleanup 两层同步；主层 get 过期删除不触碰 stale 层。
+- **撤权窗声明（r289 R4）**：正常窗=PERM_CACHE_TTL（30s）；UC 故障窗内正值 stale 回退窗=PERM_CACHE_STALE_TTL（300s），撤权生效延迟上限即后者。
+- **test**：+18 守底（TestSyncTTLCacheStale 10 条：禁用零扰动/窗内回退/超窗即删/get 过期不毁 stale 层/两层同步删除/容量独立；test_permissions_degraded_cache 8 条：三态分类/stale 正值回退/负值不固化/service 短路/无 sdk fail-closed）；全量 1704+1skip 绿（基线 1686+18 对账吻合）；mypy 7→7 零新增；ruff 净。
+
 ## [1.223.0] - 2026-12-03
 
 ### r155 熔断记账对称性——配额中性化+配额归还对称面（ironman 0.44.2 同批，详录 docs/rounds/harness/rounds/r155.md）
