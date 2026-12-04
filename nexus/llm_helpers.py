@@ -128,6 +128,7 @@ def record_usage(
     response: object,
     latency: float,
     error: Optional[str],
+    feature: str = "",
 ) -> None:
     usage = getattr(response, "usage", None)
     tokens = int(getattr(usage, "total_tokens", 0) or 0)
@@ -142,6 +143,7 @@ def record_usage(
         error=error,
         cached_tokens=cached_tokens,
         cost_usd=cost_usd,
+        feature=feature,
     )
 
 async def stream_chunks(

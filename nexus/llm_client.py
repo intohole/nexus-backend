@@ -114,10 +114,12 @@ class LLMJsonClient:
         schema: Optional[type[BaseModel]] = None,
         repair_attempts: int = 1,
         reasoning_effort: Optional[str] = None,
+        feature: str = "",
     ) -> Dict[str, Any]:
         call: dict[str, object] = {
             "temperature": self._temperature if temperature is None else temperature,
             "model": model if model is not None else self._model,
+            "feature": feature,
         }
         call.update(self._thinking_kwargs(enable_thinking, thinking_budget))
         eff_effort = self._reasoning_effort if reasoning_effort is None else reasoning_effort
@@ -198,6 +200,7 @@ class LLMJsonClient:
         enable_thinking: Optional[bool] = None,
         thinking_budget: Optional[int] = None,
         reasoning_effort: Optional[str] = None,
+        feature: str = "",
     ) -> str:
         try:
             return await self._svc._chat(
@@ -205,6 +208,7 @@ class LLMJsonClient:
                 system=system,
                 temperature=self._temperature if temperature is None else temperature,
                 task_type=self._task_type,
+                feature=feature,
                 model=model if model is not None else self._model,
                 enable_thinking=self._enable_thinking if enable_thinking is None else enable_thinking,
                 thinking_budget=self._thinking_budget if thinking_budget is None else thinking_budget,

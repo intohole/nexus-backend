@@ -53,6 +53,9 @@ class LLMMetrics:
         self._by_model: dict[str, dict[str, float]] = defaultdict(
             lambda: {"calls": 0, "errors": 0, "tokens": 0, "latency": 0.0, "cost_usd": 0.0}
         )
+        self._by_feature: dict[str, dict[str, float]] = defaultdict(
+            lambda: {"calls": 0, "errors": 0, "tokens": 0, "cached_tokens": 0, "latency": 0.0, "cost_usd": 0.0}
+        )
         self._by_status: dict[str, int] = defaultdict(int)
         self._store: Optional[MetricsStore] = None
         self._last_flush_at: float = 0.0
@@ -95,6 +98,10 @@ class LLMMetrics:
                 lambda: {"calls": 0, "errors": 0, "tokens": 0, "latency": 0.0, "cost_usd": 0.0},
                 {k: dict(v) for k, v in payload.get("by_model", {}).items()},
             )
+            self._by_feature = defaultdict(
+                lambda: {"calls": 0, "errors": 0, "tokens": 0, "cached_tokens": 0, "latency": 0.0, "cost_usd": 0.0},
+                {k: dict(v) for k, v in payload.get("by_feature", {}).items()},
+            )
             self._by_status = defaultdict(int, payload.get("by_status", {}))
 
     def flush_to_store(self) -> None:
@@ -109,8 +116,9 @@ class LLMMetrics:
                 "total_tokens": self._total_tokens,
                 "total_cost_usd": self._total_cost_usd,
                 "cached_tokens": self._cached_tokens,
-                "by_app": dict(self._by_app),
-                "by_model": dict(self._by_model),
+                "by_app": {k: dict(v) for k, v in self._by_app.items()},
+                "by_model": {k: dict(v) for k, v in self._by_model.items()},
+                "by_feature": {k: dict(v) for k, v in self._by_feature.items()},
                 "by_status": dict(self._by_status),
             }
         try:
@@ -132,6 +140,7 @@ class LLMMetrics:
         error: Optional[str] = None,
         cached_tokens: int = 0,
         cost_usd: float = 0.0,
+        feature: str = "",
     ) -> None:
         """记录一次 LLM 调用。
 
@@ -143,6 +152,9 @@ class LLMMetrics:
             error: 错误类型名（None 表示成功）
             cached_tokens: 前缀缓存命中 token 数（来自 response.usage.cached_tokens）
             cost_usd: 估算成本（美元，来自 response.cost_usd）
+            feature: 功能标签（业务仓按调用环节打标，如 page_gen/page_judge）。
+                复合串按首个冒号粗化聚合（"page_gen:deck7" -> "page_gen"），
+                保证 _by_feature 键有界；空串不入 by_feature 维度。
         """
         with self._call_lock:
             self._calls += 1
@@ -169,6 +181,17 @@ class LLMMetrics:
             model_stats["cost_usd"] += cost_usd
             if error:
                 model_stats["errors"] += 1
+
+            coarse: str = feature.split(":", 1)[0] if feature else ""
+            if coarse:
+                feat_stats = self._by_feature[coarse]
+                feat_stats["calls"] += 1
+                feat_stats["latency"] += latency
+                feat_stats["tokens"] += tokens
+                feat_stats["cached_tokens"] += cached_tokens
+                feat_stats["cost_usd"] += cost_usd
+                if error:
+                    feat_stats["errors"] += 1
             flush_due: bool = time.monotonic() - self._last_flush_at >= LLM_FLUSH_INTERVAL_S
         if flush_due:
             self._maybe_flush(time.monotonic())
@@ -187,8 +210,9 @@ class LLMMetrics:
                 "cache_hit_rate": round(self._cached_tokens / self._total_tokens, 4) if self._total_tokens else 0.0,
                 "avg_latency_ms": round(avg_latency * 1000, 2),
                 "error_rate": error_rate,
-                "by_app": dict(self._by_app),
-                "by_model": dict(self._by_model),
+                "by_app": {k: dict(v) for k, v in self._by_app.items()},
+                "by_model": {k: dict(v) for k, v in self._by_model.items()},
+                "by_feature": {k: dict(v) for k, v in self._by_feature.items()},
                 "by_status": dict(self._by_status),
             }
 
@@ -204,10 +228,11 @@ def get_llm_metrics() -> LLMMetrics:
 
 
 @asynccontextmanager
-async def llm_telemetry(kind: str, app_name: str, request_id: str):
+async def llm_telemetry(kind: str, app_name: str, request_id: str, feature: str = ""):
     """LLM 调用遥测上下文：异常时统一记账并按错误类型分级落日志。
 
     yield (metrics, start)；成功路径由调用方用 metrics 自行记账。
+    feature 透传到错误路径记账（成功路径由调用方经 record_usage 传递）。
     """
     metrics = get_llm_metrics()
     start: float = time.monotonic()
@@ -216,7 +241,7 @@ async def llm_telemetry(kind: str, app_name: str, request_id: str):
     except Exception as e:
         latency: float = time.monotonic() - start
         error_type: str = type(e).__name__
-        metrics.record(app_name, "unknown", latency, tokens=0, error=error_type)
+        metrics.record(app_name, "unknown", latency, tokens=0, error=error_type, feature=feature)
         log_fn = logger.warning if error_type == "CircuitBreakerOpenError" else logger.error
         log_fn(
             "LLM %s failed [req_id=%s, app=%s, latency=%.2fs]: %s",

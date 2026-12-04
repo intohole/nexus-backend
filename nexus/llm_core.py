@@ -147,7 +147,7 @@ class LLMCore:
     ) -> tuple[str, object]:
         entry_key = llm_provider_key(llm_opts)
         entry_circuit = get_llm_circuit(entry_key)
-        async with llm_telemetry(kind, app_name, request_id) as (metrics, start):
+        async with llm_telemetry(kind, app_name, request_id, feature=feature) as (metrics, start):
             async def _do_with_circuit() -> object:
                 await entry_circuit.acquire_call()
                 try:
@@ -169,7 +169,7 @@ class LLMCore:
                 _do_with_circuit, timeout, effective_retries(max_retries)
             )
             result: str = extract_content(response, request_id)
-            record_usage(metrics, app_name, response, time.monotonic() - start, None)
+            record_usage(metrics, app_name, response, time.monotonic() - start, None, feature=feature)
             await _meter(kind, app_name, request_id, response, start, feature=feature)
             logger.info(
                 "LLM %s completed [req_id=%s, app=%s, latency=%.2fs]",
