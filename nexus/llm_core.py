@@ -50,15 +50,15 @@ class LLMCore:
 
     @staticmethod
     def _build_extra(
-        json_mode: bool,
         namespace: Optional[str],
         task_type: Optional[str],
         reasoning_effort: Optional[str] = None,
         extra_fields: Optional[dict[str, object]] = None,
     ) -> dict[str, object] | None:
+        # r160 走私退役:json_mode 的 response_format 换一等 LLMOptions.response_format
+        # (ironman r160 刀1a,wire 同形等价);namespace/task_type=网关标注键、
+        # reasoning_effort 无一等字段——三者留 extra 合法形态。
         extra: dict[str, object] | None = None
-        if json_mode:
-            extra = {"response_format": {"type": "json_object"}}
         ns = resolve_namespace(namespace)
         if ns:
             extra = dict(extra or {})
@@ -130,7 +130,10 @@ class LLMCore:
             enable_thinking=eff_thinking,
             thinking_budget=eff_thinking_budget,
             no_cache=no_cache,
-            extra=self._build_extra(json_mode, namespace, task_type, reasoning_effort, extra_fields),
+            # r160 刀1a 走私退役:json_mode 换一等通道(wire 同形);enable_thinking
+            # 保持旧字段坍缩语义(False=不表态)零行为变化,三态一等映射另窗产品决策。
+            response_format={"type": "json_object"} if json_mode else None,
+            extra=self._build_extra(namespace, task_type, reasoning_effort, extra_fields),
         )
         return opts, temp, eff_max, budget_mode
 

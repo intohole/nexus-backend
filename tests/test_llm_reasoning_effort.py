@@ -6,11 +6,13 @@ from nexus.llm_client import LLMJsonClient
 
 
 def test_build_extra_injects_effort():
-    extra = LLMService._build_extra(True, None, "ppt", "high")
+    # r160 走私退役:response_format 移出一等 extra(→LLMOptions.response_format,
+    # ironman r160 刀1a wire 同形),extra 只留网关标注键与无一等字段参数。
+    extra = LLMService._build_extra(None, "ppt", "high")
     assert extra is not None
     assert extra["reasoning_effort"] == "high"
-    assert extra["response_format"] == {"type": "json_object"}
     assert extra["task_type"] == "ppt"
+    assert "response_format" not in extra
 
 
 def test_build_extra_none_effort_omits_key():
@@ -19,7 +21,7 @@ def test_build_extra_none_effort_omits_key():
 
 
 def test_build_extra_effort_with_namespace():
-    extra = LLMService._build_extra(False, "MiaoBi", None, "low")
+    extra = LLMService._build_extra("MiaoBi", None, "low")
     assert extra == {"namespace": "MiaoBi", "reasoning_effort": "low"}
 
 
@@ -64,3 +66,31 @@ async def test_ask_json_call_level_overrides_instance(monkeypatch):
     monkeypatch.setattr(client._svc, "_chat", fake_ask)
     await client.ask_json(prompt="p", system="s", reasoning_effort="low")
     assert captured.get("reasoning_effort") == "low"
+
+
+@pytest.mark.asyncio
+async def test_json_mode_first_class_response_format(monkeypatch):
+    # r160 走私退役守底:json_mode→LLMOptions.response_format 一等通道,extra 零 response_format。
+    import ironman
+    import nexus.llm_core as lc
+
+    async def fake_configure(yaml_path=None):
+        return None
+
+    async def fake_execute(request, provider_name=None):
+        from ironman.types import LLMResponse
+
+        return LLMResponse(content='{"ok": true}', model="m")
+
+    monkeypatch.setattr(lc, "configure_ironman", fake_configure)
+    monkeypatch.setattr(ironman, "chat", fake_execute)
+    svc = lc.LLMCore()
+    opts, *_rest = await svc._prepare_call(
+        temperature=None, max_tokens=None, task_type=None, output_mode=None,
+        json_mode=True, namespace=None, model=None, enable_thinking=None,
+        thinking_budget=None,
+    )
+    from ironman.types import ResponseFormatJSONObject
+
+    assert isinstance(opts.response_format, ResponseFormatJSONObject)
+    assert opts.extra is None or "response_format" not in (opts.extra or {})
