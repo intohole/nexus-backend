@@ -2,6 +2,13 @@
 
 # Changelog
 
+## [1.234.0] - 2026-12-06
+
+### r170 刀1a：streaming_gateway_executor 流式能力面（R161-1 铁律消费侧直兑供给）
+
+- **feat(harness)**: `streaming_gateway_executor(app)`（nexus/harness_llm.py）——流式在役仓接 executor 必须暴露 `generate_stream`（R161-1 铁律：无该属性=base.py 落非流分支=TTFT 全量等待回归）。`__call__`=gateway_executor 同款闭包（身份门每调用复核+默认通道熔断+credits 经 facade 插桩在役）；`generate_stream`=熔断预检短路+流式委托 `_stream_engine`（函数级 import=credits 插桩 `_credits_stream_engine` 命中，preflight/计费不旁路）+outcome 记账对称（provider 失败记熔断/中性退出归还配额/成功回落入口键）。`gateway_executor` 零改动零漂移（裸函数无该属性，nexus 自身 agent_harness 维持非流式）。首接消费=gezhi ReAct 腿接线（r170 刀1b）。
+- **test**: tests/test_r170_streaming_executor.py 8 断言（零漂移守底/属性面/流式 yield+成功记账/provider 失败记熔断/local 中性不连坐/取消中性归还/OPEN 短路零请求/身份门每调用复核）。
+
 ## [1.233.0] - 2026-12-06
 
 ### S256 B1 首接批：记忆面解耦原语 recall_payload/render_recall（宿主 user_tail 首接供给；ironman-llm pin 0.51.0 同批）

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from collections.abc import AsyncGenerator
+
 from ironman.kernel import LLMExecutor
 from ironman.memory.summarizer import SummaryCallOutcome, SummaryLLM
-from ironman.types import LLMRequest, LLMResponse
+from ironman.types import LLMOptions, LLMRequest, LLMResponse, StreamChunk
 
 LLMExecutor = LLMExecutor  # re-export：r260 B1 单源=ironman.kernel.ports（契约面不变）
 
@@ -45,6 +47,7 @@ def gateway_executor(app_name: str) -> LLMExecutor:
         # 接线——旧行为 credits 有账但零熔断零指标（同 provider 宕机时 agent loop 裸打）。
         # 键空间=默认通道（llm_provider_key(None)，与模块级 chat(llm=None) 同通道同熔断语义）。
         from ironman._facade import execute
+
         from nexus.circuit_breaker import get_llm_circuit, llm_provider_key, record_llm_outcome
         # r155 刀③：私有导入收编（r153 §29 ⑫ 兑现）——迁公开缝 execute（函数体
         # 属性查找门面，运行期命中插桩换绑后的 _credits_execute，credits 预检/
@@ -74,6 +77,60 @@ def gateway_executor(app_name: str) -> LLMExecutor:
         return result
 
     return _execute
+
+
+def streaming_gateway_executor(app_name: str) -> LLMExecutor:
+    """r170 刀1a：流式能力面 executor（R161-1 铁律消费侧直兑）。
+
+    流式在役仓接 executor 必须暴露 generate_stream，否则 base.py 落非流分支=
+    TTFT 全量等待回归（r161 陪审团指控②③）。与 gateway_executor 同源同语义：
+    __call__ 即其闭包本体（身份门每调用复核+默认通道熔断+credits 经 facade 插桩
+    在役）；generate_stream 增量面=熔断预检短路（OPEN 零请求）+流式委托
+    _stream_engine（函数级 import=运行期属性查找，命中 credits 插桩
+    _credits_stream_engine：preflight/meter/charge 不旁路，禁模块级别名绕计量，
+    r155 刀③同律）+outcome 记账对称（provider 失败记熔断/中性退出归还探测配额/
+    成功回落入口键——StreamChunk 无 provider 归因，r227 单源语义）。
+
+    消费纪律：仅流式在役仓显式选用；gateway_executor 返回裸函数无该属性，
+    nexus 自身 agent_harness 消费面零漂移维持非流式（r168 零漂移判例延续）。
+    """
+    ensure_gateway_route(app_name)
+    inner = gateway_executor(app_name)
+
+    class _StreamingExecutor:
+        async def __call__(self, request: LLMRequest) -> LLMResponse:
+            return await inner(request)
+
+        async def generate_stream(self, request: LLMRequest) -> AsyncGenerator[StreamChunk, None]:
+            ensure_gateway_route(app_name)
+            from nexus.circuit_breaker import get_llm_circuit, llm_provider_key, record_llm_outcome
+
+            circuit = get_llm_circuit(llm_provider_key(None))
+            await circuit.acquire_call()  # OPEN=短路零请求（镜像 __call__ 拒绝语义）
+            # 函数级 import=插桩换绑命中（credits preflight/计费不旁路）
+            from ironman._facade_stream import _stream_engine
+
+            completed = False
+            try:
+                req = request.model_copy(update={"stream": True, "stream_include_usage": True})
+                async for chunk in _stream_engine(req, LLMOptions(), "agent_stream"):
+                    yield chunk
+                completed = True
+            except Exception as exc:
+                from nexus.ironman_instrument import _classify_failure
+
+                if _classify_failure(exc) == "provider":
+                    await record_llm_outcome(llm_provider_key(None), exc, None)
+                else:
+                    await circuit.release_neutral()
+                raise
+            except BaseException:
+                await circuit.release_neutral()
+                raise
+            if completed:
+                await record_llm_outcome(llm_provider_key(None), None, None)
+
+    return _StreamingExecutor()
 
 
 def summary_llm_from_gateway(app_name: str) -> "SummaryLLM":
@@ -111,5 +168,6 @@ __all__ = [
     "LLMExecutor",
     "ensure_gateway_route",
     "gateway_executor",
+    "streaming_gateway_executor",
     "summary_llm_from_gateway",
 ]
