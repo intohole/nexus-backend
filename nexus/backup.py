@@ -93,6 +93,12 @@ def _backup_one(db_path: Path, target: Path, verify_tables: list[str], skip_miss
     if not db_path.exists():
         part["error"] = "db not found"
         return part
+    snapshot_counts: dict[str, Optional[int]] = {}
+    for table in verify_tables:
+        src_n = _table_count(db_path, table)
+        if skip_missing_tables and src_n is None:
+            continue
+        snapshot_counts[table] = src_n
     _vacuum_into(db_path, target)
     if not target.exists() or target.stat().st_size == 0:
         part["error"] = "backup file empty"
@@ -104,7 +110,7 @@ def _backup_one(db_path: Path, target: Path, verify_tables: list[str], skip_miss
         return part
     checks = []
     for table in verify_tables:
-        src_n = _table_count(db_path, table)
+        src_n = snapshot_counts.get(table)
         if skip_missing_tables and src_n is None:
             continue
         bak_n = _table_count(target, table)

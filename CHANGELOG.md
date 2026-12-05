@@ -1,3 +1,5 @@
+- **1.232.0 (2026-12-06)**: **fix(backup)**: `_backup_one` 对账竞态根治——src counts 快照基线读取提前到 VACUUM INTO 之前（T-1 时点），活库写入（deferred 60s 后应用已活每秒插入）不再使 `bak_n >= src_n` 误判 fail 删产物（S255 实锚：master health_check_logs 三连 fail，60s 窗新增 15-40 行）；残余=秒级删除窗实践零。守底 test_backup_snapshot_counts_survive_concurrent_insert（VACUUM 后追加 40 行断言 ok）。pytest backup 四文件 45 绿。
+
 # Changelog
 
 ## [1.231.0] - 2026-12-05

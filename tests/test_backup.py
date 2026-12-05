@@ -431,3 +431,24 @@ def test_run_backup_multi_list_prefix_prunes_each_prefix(
     assert sum(1 for n in remaining if "old" in n) <= 1
     bb_remaining = list(backup_dir.glob("bb_*.db"))
     assert len(bb_remaining) == 1
+
+
+def test_backup_snapshot_counts_survive_concurrent_insert(src_db: Path, tmp_path: Path,
+                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    """活库写入竞态（S255 实锚：master health_check_logs VACUUM 窗新增 40 行）：
+    src counts 必须在 VACUUM 之前取快照基线——VACUUM 后源库新增行不构成对账失败。"""
+    backup_dir = tmp_path / "backups"
+
+    real_vacuum = backup._vacuum_into
+
+    def vacuum_then_insert(source: Path, target: Path) -> None:
+        real_vacuum(source, target)
+        conn = sqlite3.connect(str(source))
+        conn.executemany("INSERT INTO activities VALUES (?, ?)",
+                         [(100 + i, f"late{i}") for i in range(40)])
+        conn.commit()
+        conn.close()
+
+    monkeypatch.setattr(backup, "_vacuum_into", vacuum_then_insert)
+    report = backup.run_backup(src_db, backup_dir, "gz", ["activities"], keep=10)
+    assert report["ok"] is True, f"VACUUM 后源库追加不得判 fail: {report}"
