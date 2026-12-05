@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.231.0] - 2026-12-05
+
+### r167 首接批：AgentHarness.spawn_react delegate_workers 透传（agent-as-tool 委派面宿主壳层；ironman-llm 0.50.0 同批）
+
+- **feat(harness)**: `AgentHarness.spawn_react`+`delegate_workers: Mapping[str, SubAgent] | None = None` 可选形参透传 kernel（ironman 0.50.0 契约 48 SubagentTool 委派面宿主壳层）——None=零注册面（惰性默认，行为零漂移）；TYPE_CHECKING 注解零运行时依赖。pin ironman-llm==0.50.0 同批（双仓同批铁律）。首接消费=nexus-agent 灵犀环 flag 后挂（delegate_enabled 默认关）。
+- **test**：harness 族 37 绿（薄壳透传零回归）。
+
 ## [1.230.0] - 2026-12-05
 
 ### S253 全舰队冷启动修复窗——register_backup_job deferred 首跑（PC1 直兑，详录 offpeak/rounds/2026-12-05-s253-coldstart-deferred-fix.md）

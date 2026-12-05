@@ -7,7 +7,8 @@ nexus 侧只留四缝：①working 上下文读写（接 nexus.harness_working+b
 """
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Sequence
 
 from ironman.context_assembly import ContextAssembler
 from ironman.kernel.capabilities import KernelHarness
@@ -19,6 +20,9 @@ from ironman.prompt.sections import PromptAssembler, PromptSection
 from ironman.skills.evolution import SkillEvolutionReview
 from ironman.skills.source import SkillCatalog
 from ironman.tools.registry import ToolRegistry
+
+if TYPE_CHECKING:
+    from ironman.agents.sub_agent import SubAgent
 
 from nexus.bee_memory import BeeMemoryBackend
 from nexus.harness_llm import LLMExecutor, gateway_executor
@@ -202,6 +206,7 @@ class AgentHarness(KernelHarness):
         inject_memory: bool | None = None,
         hooks: Sequence[object] | None = None,
         config_overrides: dict[str, object] | None = None,
+        delegate_workers: "Mapping[str, SubAgent] | None" = None,
     ):
         return await super().spawn_react(
             name=name,
@@ -212,6 +217,7 @@ class AgentHarness(KernelHarness):
             inject_memory=self.memory_injection_enabled() if inject_memory is None else inject_memory,
             hooks=hooks,
             config_overrides=config_overrides,
+            delegate_workers=delegate_workers,
         )
 
     async def spawn_super(
