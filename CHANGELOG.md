@@ -2,6 +2,13 @@
 
 # Changelog
 
+## [1.233.0] - 2026-12-06
+
+### S256 B1 首接批：记忆面解耦原语 recall_payload/render_recall（宿主 user_tail 首接供给；ironman-llm pin 0.51.0 同批）
+
+- **feat(memory)**: `recall_payload`（召回+分型日志直返 payload dict，失败/空/guest 统一 {}）+`render_recall`（渲染半段单源：围栏+readout 日志+预算）解耦原语——`recall_context` 改组合实现（签名/日志/行为三不变，test_s256_recall_payload 12 断言含组合等价对表）。消费=nexus-agent 旗开态原始 payload 交 SDK `build_memory_user_tail` 渲染单源（R162-1 宿主首接窗，supersede 头+fence 契约 7）。
+- **chore(deps)**: ironman-llm pin 0.50.0→0.51.0 同批（r168 已发版实锚 fb73ebc+S255#3 SKIP 判据失效恢复门禁执法；S42 判例平台 sync-deps 安装，五节点装态已 0.51.0）。
+
 ## [1.231.0] - 2026-12-05
 
 ### r167 首接批：AgentHarness.spawn_react delegate_workers 透传（agent-as-tool 委派面宿主壳层；ironman-llm 0.50.0 同批）

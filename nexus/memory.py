@@ -105,6 +105,71 @@ def render_memory_context_bounded(
     return text, readout
 
 
+async def recall_payload(
+    user_id: str,
+    content: str,
+    *,
+    sdk: object,
+    app_name: str = "",
+    top_k: int = 4,
+    max_chars: int = 2000,
+    smart: bool = True,
+) -> dict:
+    """召回 payload 直返（S256 B1 首接解耦原语）：分型日志与 recall_context 同源，
+    失败/空结果/guest/无 recall 方法统一返回 {}。渲染交由调用方（recall_context
+    组合或 SDK build_memory_user_tail payload 路径）。"""
+    uid = str(user_id or "").strip()
+    if is_guest(uid) or not str(content or "").strip():
+        return {}
+    recall = getattr(sdk, "recall_memories", None)
+    if recall is None:
+        return {}
+    try:
+        result = await recall(
+            content=content,
+            user_id=uid,
+            app_name=app_name or None,
+            top_k=top_k,
+            max_chars=max_chars,
+            smart=smart,
+        )
+    except Exception as exc:
+        logger.warning("memory recall failed, skip injection: %s", exc)
+        return {}
+    if not isinstance(result, dict):
+        return {}
+    if result.get("unavailable") or result.get("success") is False:
+        logger.warning("beeMemory unavailable: %s", result.get("message", ""))
+        return {}
+    empty_reason = as_str(result.get("empty_reason"))
+    if empty_reason:
+        logger.info("memory recall empty [user=%s] reason=%s hint=%s", uid, empty_reason, as_str(result.get("hint")))
+        return {}
+    return result
+
+
+async def render_recall(
+    payload: dict,
+    *,
+    self_app: str = "",
+    user_id: str = "",
+    budget_chars: int | None = None,
+) -> str:
+    """recall payload → 注入文本（S256 解耦：recall_context 渲染半段单源）；
+    空 payload 返回空串，readout 日志与 recall_context 同源。"""
+    if not payload:
+        return ""
+    text, readout = render_memory_context_bounded(
+        payload, self_app=self_app, kind="recall", budget_chars=budget_chars)
+    if readout["n_items"]:
+        logger.info(
+            "memory injection readout [user=%s app=%s] items=%s chars=%s truncated=%s budget=%s",
+            user_id, self_app or "-", readout["n_items"], readout["n_chars"],
+            readout["truncated"], budget_chars,
+        )
+    return text
+
+
 async def recall_context(
     user_id: str,
     content: str,
@@ -120,44 +185,15 @@ async def recall_context(
     """召回并渲染记忆块的一行式辅助：任何失败（不可用/异常/空结果）返回空串。
 
     空结果分型记入日志（no_scope=用户无记忆无需重试 / no_match=有记忆不匹配），
-    供上游按 S47 决策行口径补业务上下文。
-    """
+    供上游按 S47 决策行口径补业务上下文。S256 起=recall_payload+render_recall 组合
+    （签名/日志/行为三不变）。"""
     uid = str(user_id or "").strip()
-    if is_guest(uid) or not str(content or "").strip():
+    payload = await recall_payload(
+        uid, content, sdk=sdk, app_name=app_name, top_k=top_k, max_chars=max_chars, smart=smart
+    )
+    if not payload:
         return ""
-    recall = getattr(sdk, "recall_memories", None)
-    if recall is None:
-        return ""
-    try:
-        result = await recall(
-            content=content,
-            user_id=uid,
-            app_name=app_name or None,
-            top_k=top_k,
-            max_chars=max_chars,
-            smart=smart,
-        )
-    except Exception as exc:
-        logger.warning("memory recall failed, skip injection: %s", exc)
-        return ""
-    if not isinstance(result, dict):
-        return ""
-    if result.get("unavailable") or result.get("success") is False:
-        logger.warning("beeMemory unavailable: %s", result.get("message", ""))
-        return ""
-    empty_reason = as_str(result.get("empty_reason"))
-    if empty_reason:
-        logger.info("memory recall empty [user=%s] reason=%s hint=%s", uid, empty_reason, as_str(result.get("hint")))
-        return ""
-    text, readout = render_memory_context_bounded(
-        result, self_app=self_app, kind="recall", budget_chars=budget_chars)
-    if readout["n_items"]:
-        logger.info(
-            "memory injection readout [user=%s app=%s] items=%s chars=%s truncated=%s budget=%s",
-            uid, app_name or "-", readout["n_items"], readout["n_chars"],
-            readout["truncated"], budget_chars,
-        )
-    return text
+    return await render_recall(payload, self_app=self_app, user_id=uid, budget_chars=budget_chars)
 
 
 def empty_reason_of(payload: dict) -> str:
@@ -170,6 +206,8 @@ def empty_reason_of(payload: dict) -> str:
 __all__ = [
     "empty_reason_of",
     "recall_context",
+    "recall_payload",
     "render_memory_context",
     "render_memory_context_bounded",
+    "render_recall",
 ]
