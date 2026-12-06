@@ -2,6 +2,12 @@
 
 # Changelog
 
+## [1.235.0] - 2026-12-07
+
+### r172 刀2：ironman-llm pin 升钉 0.52.0（消费链路打通·r171 六新参通道解锁）
+
+- **chore(deps)**: `ironman-llm==0.51.0` → `==0.52.0`（pyproject.toml:21）。r171 六新参（SkillCatalog.catalog_description_chars/AgentConfig.prompt_format_error_limit/reflection_temperature/stagnation_window/DeepResearchAgent.plan_json_retries/AgentBus.queue_maxsize）自本版起对 nexus 依赖链可达；`spawn_react` 兼容缝（nexus/agent_harness.py extra_sections/config_overrides 全量透传）零改动零漂移——nexus 侧 additive 升钉，无行为变更面。宿主消费=灵犀 agent config 透传（nexus-agent 同批 r172 刀3）+gezhi stagnation_window(4) 判例（r172 刀5）。
+
 ## [1.234.0] - 2026-12-06
 
 ### r170 刀1a：streaming_gateway_executor 流式能力面（R161-1 铁律消费侧直兑供给）
