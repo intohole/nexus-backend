@@ -84,3 +84,14 @@ class TimeUtils:
     def parse(cls, dt_str: str, fmt: str = "%Y-%m-%d %H:%M:%S") -> datetime:
         dt = datetime.strptime(dt_str, fmt)
         return dt.replace(tzinfo=cls.CHINA_TZ)
+
+
+def iso_utc(value: datetime | None) -> str | None:
+    """naive UTC 库时间 → 带时区后缀 ISO 串（API 出口序列化单点，r298 收归）。
+
+    naive 值打 UTC 标后 isoformat；aware 值原样输出。裸 naive UTC 串会被前端
+    按本地时区解析（教训#81/#120：差 8 小时零报错），API 出口禁止 .isoformat() 直调。"""
+    if value is None:
+        return None
+    dt = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    return dt.isoformat()

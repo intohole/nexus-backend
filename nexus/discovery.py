@@ -4,8 +4,9 @@
 本模块是其集群内唯一读侧：TTL 缓存 + 磁盘快照降级 + defaults 引导兜底表。
 master 不可达时按「快照 → 引导表」降级续命，永不 raise。
 
-解析链（地址族完整顺序，见 handoff/17「服务端点解析契约」）：
-  注册表 → env 显式覆盖 → Lion infra 命名空间（遗留） → defaults 引导表
+解析链（本模块两层，见 handoff/17「服务端点解析契约」）：
+  miniDeploy 注册表 → defaults 引导表
+  （env 显式覆盖与 Lion infra 遗留层在 nexus.infra 的四层链，非本模块。）
 """
 from __future__ import annotations
 

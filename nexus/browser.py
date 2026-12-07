@@ -72,30 +72,7 @@ class BrowserHubClient:
         self._transport = transport
 
     async def _post(self, path: str, payload: dict[str, Any]) -> dict:
-        token = await get_service_token()
-        headers = outbound_headers({"X-Service-Token": token} if token else None)
-        async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
-            try:
-                resp = await client.post(f"{self._base_url}{path}", json=payload, headers=headers)
-            except httpx.HTTPError as exc:
-                raise BrowserHubError(f"browserhub 不可达: {exc}") from exc
-        if resp.status_code != 200:
-            retry_after: Optional[int] = None
-            queue_depth: Optional[int] = None
-            if resp.status_code == 429:
-                try:
-                    busy = resp.json().get("detail") or {}
-                    retry_after = busy.get("retry_after_ms")
-                    queue_depth = busy.get("queue_depth")
-                except Exception:
-                    pass
-            raise BrowserHubError(
-                f"browserhub {resp.status_code}: {_detail(resp)}",
-                status_code=resp.status_code,
-                retry_after_ms=retry_after,
-                queue_depth=queue_depth,
-            )
-        return resp.json()
+        return await self._send("POST", path, payload)
 
     async def snapshot(
         self,

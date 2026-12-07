@@ -53,3 +53,22 @@ def test_fmt_cn_treats_naive_as_cn_wall_clock():
     assert TimeUtils.fmt_cn(naive_wall, "%H:%M") == "23:30"
     aware_utc = datetime(2026, 10, 8, 15, 30, tzinfo=timezone.utc)
     assert TimeUtils.fmt_cn(aware_utc, "%H:%M") == "23:30"
+
+
+def test_iso_utc_none_passthrough():
+    from nexus.utils.time import iso_utc
+
+    assert iso_utc(None) is None
+
+
+def test_iso_utc_tags_naive_as_utc():
+    from nexus.utils.time import iso_utc
+
+    assert iso_utc(datetime(2026, 12, 7, 4, 0, 0)) == "2026-12-07T04:00:00+00:00"
+
+
+def test_iso_utc_keeps_aware_value():
+    from nexus.utils.time import iso_utc
+
+    aware = datetime(2026, 12, 7, 12, 0, tzinfo=TimeUtils.CHINA_TZ)
+    assert iso_utc(aware) == "2026-12-07T12:00:00+08:00"

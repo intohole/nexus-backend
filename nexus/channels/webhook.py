@@ -1,12 +1,37 @@
 """Webhook 通知渠道：外向 HTTP 回调投递。"""
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 import httpx
 
 from nexus.logging import get_logger
 from nexus.channels.base import NotificationChannel
 
 logger = get_logger("nexus.channels.webhook")
+
+
+async def deliver_webhook(
+    url: str,
+    payload: Mapping[str, object],
+    *,
+    headers: Mapping[str, str] | None = None,
+    timeout: float = 10.0,
+    success_threshold: int = 300,
+) -> bool:
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            resp: httpx.Response = await client.post(
+                url, json=dict(payload), headers=dict(headers) if headers else None
+            )
+            if resp.status_code < success_threshold:
+                logger.info("Webhook sent to %s: %s", url, resp.status_code)
+                return True
+            logger.warning("Webhook failed: url=%s status=%s", url, resp.status_code)
+            return False
+    except Exception as exc:
+        logger.error("Webhook send error: %s", str(exc))
+        return False
 
 
 class WebhookChannel(NotificationChannel):
@@ -33,20 +58,7 @@ class WebhookChannel(NotificationChannel):
             "data": notification.get("data", {}),
             "timestamp": notification.get("created_at", ""),
         }
-
-        try:
-            async with httpx.AsyncClient(timeout=self._timeout) as client:
-                resp: httpx.Response = await client.post(webhook_url, json=payload)
-                if resp.status_code < 300:
-                    logger.info("Webhook sent to %s: %s", webhook_url, resp.status_code)
-                    return True
-                logger.warning(
-                    "Webhook failed: url=%s status=%s", webhook_url, resp.status_code
-                )
-                return False
-        except Exception as exc:
-            logger.error("Webhook send error: %s", str(exc))
-            return False
+        return await deliver_webhook(webhook_url, payload, timeout=self._timeout)
 
 
-__all__ = ["WebhookChannel"]
+__all__ = ["WebhookChannel", "deliver_webhook"]

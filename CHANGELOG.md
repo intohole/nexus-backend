@@ -2,6 +2,16 @@
 
 # Changelog
 
+## [1.239.0] - 2026-12-07
+
+### r298 中间件面架构评审修复批：通道原语化+包内重复合并+时间序列化单源
+
+- **feat(channels)**: 新公开原语 `deliver_webhook(url, payload, *, headers=None, timeout=10.0, success_threshold=300) -> bool`（`nexus.channels.webhook`，__all__ 已登记）——外向 webhook HTTP 投递单点（发送+成功判定+异常吞错+日志四合一）；`WebhookChannel.send` 内部委托同函数（payload 构造与行为逐字不变）。消费实锚=moutain WebhookChannel 换核薄壳（r247 活账「notifyCenter 通用 webhook 渠道」兑现，成功阈值语义差异 <400 vs <300 以 success_threshold 参数显式保真）。
+- **feat(time)**: 新公开函数 `iso_utc(value: datetime | None) -> str | None`（`nexus.utils.time`）——naive UTC 库时间→带时区后缀 ISO 串的 API 出口序列化单点（教训#81/#120 语义）；usercenter/miniDeploy/beeMemory 三仓逐字等价三胞胎退役为 re-export 薄壳。
+- **refactor(browser)**: `BrowserClient._post` 26 行与 `_send` 近逐字双份合并——`_post` 委托 `_send("POST",...)`（`_send` 为严格超集，唯一差异 client.post vs client.request），429 busy 解析/错误包装逐字保留。
+- **docs(discovery)**: 模块 docstring 解析链勘误——本模块两层（注册表→引导表），env 显式覆盖与 Lion infra 遗留层在 nexus.infra 四层链（handoff/17 契约本就两模块分写，docstring 错挂）；代码零变化。
+- 守底：test_channels_webhook.py ×7（默认阈值向后兼容/headers 传递/threshold=400/异常吞错/WebhookChannel 六键 payload 逐字/缺 URL 跳过）+ test_time_utils.py ×3（iso_utc None 透传/naive 打 UTC 标/aware 保真）。
+
 ## [1.238.1] - 2026-12-07
 
 ### chore(deps): ironman-llm pin 升钉 0.52.0→0.53.0（S263 trace 持久化窗收尾欠账清偿）
