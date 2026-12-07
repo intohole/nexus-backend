@@ -158,6 +158,17 @@ class LionSDK(BaseAsyncClient):
 
 _logger = logging.getLogger(__name__)
 
+LION_BASE_URL_DEFAULT = "http://localhost:9527"
+
+
+def lion_base_url(default: str = LION_BASE_URL_DEFAULT) -> str:
+    """Lion 引导地址唯一读取入口：进程 env 嵌套键 LION__BASE_URL 优先，缺席返回 default。
+
+    平台注入面（miniDeploy 双入口）恒注嵌套键，nexus/lion_sdk 恒读嵌套形态；
+    业务仓配置面一律经本原语取址，禁止自读平键 LION_BASE_URL 或散布写死 fallback。
+    """
+    return os.environ.get("LION__BASE_URL") or default
+
 
 async def fetch_llm_config(
     key: str = "chat",
@@ -171,7 +182,7 @@ async def fetch_llm_config(
     业务仓「Lion 优先、本地 yaml 兜底」的标准入口；连接失败只记日志不抛，
     调用方以 None 判断回退，避免把错误信封误当有效配置消费。
     """
-    url = base_url or os.environ.get("LION__BASE_URL", "http://localhost:9527")
+    url = base_url or lion_base_url()
     ns = namespace or os.environ.get("LION__NAMESPACE", "default")
     try:
         async with LionSDK(base_url=url, namespace=ns, fallback_namespace="default") as lion:

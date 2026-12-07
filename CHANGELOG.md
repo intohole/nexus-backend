@@ -2,6 +2,15 @@
 
 # Changelog
 
+## [1.237.0] - 2026-12-07
+
+### r297 中间件重构轮：Lion 引导地址消费端单源收口（r296 判留④直兑）
+
+- **feat(lion_sdk)**: `lion_base_url(default="http://localhost:9527")` 读取原语（`nexus/lion_sdk/client.py`）+`LION_BASE_URL_DEFAULT` 常量——Lion 引导地址唯一读取入口：进程 env 嵌套键 `LION__BASE_URL` 优先（平台注入面恒注），缺席回 default；平键 `LION_BASE_URL` 不再被业务配置面散布消费。`fetch_llm_config` 内部换核消费本原语（包内双轨消除）。消费直替=LifeCompass/travelMate/verseCraft（yaml_get 模板族）/challengePlanet（edge-01:9527 写死 fallback 退役）/geniusStudent/goldenFish（Field default_factory）/adSmart（两处运行时读，default="" 空串禁用语义保真）/aiPet（手搓 env 覆写读法收口）。
+- **fix(codeblock)**: `from_yaml` 以 `resolve_env=False` 取 yaml 后将 `${LION_BASE_URL:-...}` 模板字面量直接传 `fetch_llm_config(base_url=...)`——连接恒败（模板串非法 URL）被异常吞成 None 静默走本地 llm 段。修复=base_url 不传走原语嵌套读法；`Settings.LION_BASE_URL` 死字段对（零消费实锚）随刀退役，yaml lion 段 namespace 纯字面量保留读取。
+- **chore(moutain)**: `Settings.LION_BASE_URL` 死字段退役（全仓唯一命中=config.py 定义行，tests/yaml/getattr 动态三证零消费）。
+- **test**: tests/test_lion_fetch.py +5 守底（嵌套优先/default 形参/空串视同缺席/平键永不消费/fetch 换核路由实锚），lion 组 9→14 绿。
+
 ## [1.236.0] - 2026-12-07
 
 ### r295 中间件重构轮：原语对称面两刀（业务仓平行品直替供给）

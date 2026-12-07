@@ -161,3 +161,59 @@ def test_headers_empty_when_all_sources_absent(monkeypatch):
             return await lion._headers()
 
     assert asyncio.run(_main()) == {"X-Config-Client": "sdk"}
+
+
+def test_lion_base_url_nested_env_priority(monkeypatch):
+    from nexus.lion_sdk import LION_BASE_URL_DEFAULT, lion_base_url
+
+    monkeypatch.setenv("LION__BASE_URL", "http://10.100.0.1:9527")
+    assert lion_base_url() == "http://10.100.0.1:9527"
+    assert lion_base_url(default="") == "http://10.100.0.1:9527"
+    assert LION_BASE_URL_DEFAULT == "http://localhost:9527"
+
+
+def test_lion_base_url_default_when_env_absent(monkeypatch):
+    from nexus.lion_sdk import lion_base_url
+
+    monkeypatch.delenv("LION__BASE_URL", raising=False)
+    assert lion_base_url() == "http://localhost:9527"
+    assert lion_base_url(default="") == ""
+
+
+def test_lion_base_url_empty_env_treated_as_absent(monkeypatch):
+    from nexus.lion_sdk import lion_base_url
+
+    monkeypatch.setenv("LION__BASE_URL", "")
+    assert lion_base_url() == "http://localhost:9527"
+
+
+def test_lion_base_url_flat_key_never_consumed(monkeypatch):
+    from nexus.lion_sdk import lion_base_url
+
+    monkeypatch.setenv("LION_BASE_URL", "http://flat-key-legacy:9527")
+    monkeypatch.delenv("LION__BASE_URL", raising=False)
+    assert lion_base_url() == "http://localhost:9527"
+
+
+def test_fetch_llm_config_routes_through_lion_base_url(monkeypatch):
+    from nexus.lion_sdk import client as client_mod
+
+    captured = {}
+    monkeypatch.setenv("LION__BASE_URL", "http://nested-projection:9527")
+
+    class _Factory:
+        def __init__(self, **kwargs):
+            captured["base_url"] = kwargs.get("base_url")
+
+        async def __aenter__(self):
+            return _FakeLion({"model": "m"})
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def get_ready_config(self, key, prefer_gateway=True):
+            return {"model": "m"}
+
+    monkeypatch.setattr(client_mod, "LionSDK", _Factory)
+    assert asyncio.run(fetch_llm_config("chat")) == {"model": "m"}
+    assert captured["base_url"] == "http://nested-projection:9527"
