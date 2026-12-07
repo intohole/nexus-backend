@@ -283,6 +283,24 @@ def _req_pinned(spec: str) -> str:
     return m.group(1) if m else ""
 
 
+def _marker_applies(spec: str) -> bool:
+    """环境标记评估（PEP 508）：marker 不适用当前平台 → 该依赖不参与比对。
+
+    goldenFish r20 判例：`colorama; sys_platform == "win32"` 在 Linux/macOS
+    本就不装，先前被当硬依赖比成 missing → 恒 fail。marker 语法解析失败时
+    保守参与比对（维持旧语义，不静默放行看不懂的声明）。
+    """
+    marker: str = spec.split(";", 1)[1].strip() if ";" in spec else ""
+    if not marker:
+        return True
+    try:
+        from packaging.markers import Marker
+
+        return bool(Marker(marker).evaluate())
+    except Exception:
+        return True
+
+
 def make_deps_drift_check(
     work_dir: str | Path,
 ) -> "object":
@@ -306,7 +324,11 @@ def make_deps_drift_check(
             }
         missing: list[str] = []
         drifted: list[str] = []
+        excluded: list[str] = []
         for spec in specs:
+            if not _marker_applies(spec):
+                excluded.append(spec)
+                continue
             import_name: str = _req_import_name(spec)
             if not import_name or import_name in {"http", "git", "file", "pip", "setuptools"}:
                 continue
@@ -327,6 +349,7 @@ def make_deps_drift_check(
             "missing": missing,
             "drifted": drifted,
             "declared": len(specs),
+            "excluded_by_marker": excluded,
         }
         if missing:
             status, detail = "fail", f"{len(missing)} missing deps"

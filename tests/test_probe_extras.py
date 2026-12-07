@@ -7,12 +7,12 @@ from pathlib import Path
 
 from nexus.lifecycle import LifecyclePolicy
 from nexus.probe_extras import (
-    make_backup_freshness_check,
-    make_deps_drift_check,
-    make_memory_anchor_check,
     classify_jobs,
     jobs_health,
     last_send_outcome,
+    make_backup_freshness_check,
+    make_deps_drift_check,
+    make_memory_anchor_check,
     make_watermark_check,
     record_send_outcome,
 )
@@ -118,7 +118,7 @@ def test_deps_drift_check_missing_and_drifted(tmp_path: Path) -> None:
     from importlib import metadata
 
     (tmp_path / "requirements.txt").write_text(
-        f"zz-no-such-dist-s173==1.0.0\npytest==0.0.1\n", encoding="utf-8"
+        "zz-no-such-dist-s173==1.0.0\npytest==0.0.1\n", encoding="utf-8"
     )
     check = make_deps_drift_check(tmp_path)
     out = asyncio.run(check())
@@ -136,6 +136,43 @@ def test_deps_drift_check_drift_only_degraded(tmp_path: Path) -> None:
     out = asyncio.run(check())
     assert out["status"] == "degraded"
     assert out["evidence"]["missing"] == []
+
+
+def test_deps_drift_check_platform_marker_excluded(tmp_path: Path) -> None:
+    """环境标记不适用当前平台的条件依赖不参与 missing 比对。
+
+    生产实锚（sentinel r20 体检）：goldenFish 恒 fail 7 天「2 missing deps」——
+    colorama/tzdata 带 `sys_platform == "win32"` 标记，Linux/macOS 生产环境
+    本就不装，被当硬依赖比对成 missing。
+    """
+    from importlib import metadata
+
+    (tmp_path / "requirements.txt").write_text(
+        "colorama; sys_platform == \"win32\"\n"
+        "tzdata; sys_platform == \"win32\"\n"
+        f"pytest=={metadata.version('pytest')}\n",
+        encoding="utf-8",
+    )
+    check = make_deps_drift_check(tmp_path)
+    out = asyncio.run(check())
+    assert out["status"] == "ok"
+    assert out["evidence"]["missing"] == []
+    assert out["evidence"]["declared"] == 3
+    assert out["evidence"]["excluded_by_marker"] == [
+        "colorama; sys_platform == \"win32\"",
+        "tzdata; sys_platform == \"win32\"",
+    ]
+
+
+def test_deps_drift_check_marker_current_platform_still_counts(tmp_path: Path) -> None:
+    (tmp_path / "requirements.txt").write_text(
+        "zz-no-such-dist-s173; sys_platform == \"linux\" or sys_platform == \"darwin\"\n",
+        encoding="utf-8",
+    )
+    check = make_deps_drift_check(tmp_path)
+    out = asyncio.run(check())
+    assert out["status"] == "fail"
+    assert out["evidence"]["missing"]
 
 
 def test_deps_drift_check_no_requirements_skipped(tmp_path: Path) -> None:

@@ -236,6 +236,24 @@ def test_probe_active_scheduler_form() -> None:
     assert data["checks"]["scheduler"]["detail"].startswith("running=True")
 
 
+def test_probe_active_scheduler_running_method_false_fails() -> None:
+    """协议 running() 方法形态必须被调用而非恒真。
+
+    生产实锚（sentinel r20 体检）：gezhi _ApsAdapter 按协议实现 running()
+    方法，_active_scheduler_check 的 bool(scheduler.running) 对 bound
+    method 恒真——调度器停机也报 running=True。
+    """
+    class _ActiveStopped:
+        def running(self) -> bool:
+            return False
+
+        def list_jobs(self) -> dict[str, str]:
+            return {"job-a": "* * * * *"}
+
+    data = _get(_app(llm=False, notify=False, scheduler=_ActiveStopped()))
+    assert data["checks"]["scheduler"]["status"] == "fail"
+
+
 def test_probe_llm_lazy_init_hook(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[str] = []
 
@@ -401,6 +419,24 @@ def test_probe_scheduler_gate_refused_returns_skipped() -> None:
         gate = _Gate()
 
     result = bp.probe_scheduler(_Gated())
+    assert result["status"] == "skipped"
+    assert result["evidence"] == {"reason": "scheduler_gate_refused"}
+
+
+def test_probe_scheduler_gate_refused_cron_shape_returns_skipped() -> None:
+    """CronScheduler 形态（无 running 属性）gate 拒绝 → skipped，不落 fail。
+
+    生产实锚（sentinel r20 体检）：suki 恒 fail 7 天——CronScheduler 无 running
+    属性，probe_scheduler 开头的 gate 分支恒不触发，ensure_alive 在 task=None
+    +gate 拒绝时返回 False 被读成 alive=True，last_tick_at=None 判 fail。
+    """
+    from types import SimpleNamespace
+
+    from nexus.crontab import CronScheduler
+
+    sched = CronScheduler(tick_seconds=30)
+    sched.gate = SimpleNamespace(allowed=False)
+    result = bp.probe_scheduler(sched)
     assert result["status"] == "skipped"
     assert result["evidence"] == {"reason": "scheduler_gate_refused"}
 

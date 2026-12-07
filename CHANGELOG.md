@@ -2,6 +2,14 @@
 
 # Changelog
 
+## [1.238.0] - 2026-12-07
+
+### sentinel r20 信号真值轮：探针判定三雷根治（假信号洪水让晨报行脱敏 14 天）
+
+- **fix(probe_checks)**: `probe_scheduler` gate 拒绝态判定不再依赖 `running` 属性——CronScheduler 无 `running` 属性，gated+env 未设的仓（生产实锚=suki 7 天恒 fail）恒走 `_standard_scheduler_check`，`ensure_alive` 在 task=None+gate 拒绝时返回 False 被读成 `alive=True`、`last_tick_at=None` 判 fail。修复=gate 在场且拒绝且 running 非显式 True → skipped「scheduler_gate_refused」（原语义上移单源，三仓样板形态保持）。`_active_scheduler_check` 的 `running` 按协议是方法（`ActiveSchedulerLike.running()`），`bool(bound_method)` 恒真（gezhi `_ApsAdapter` 按协议实现→调度器停机也报 running=True）——修复=callable 调用、属性形态兼容。
+- **fix(probe_extras)**: `make_deps_drift_check` 环境标记（PEP 508）感知——`colorama; sys_platform == "win32"` 在 Linux/macOS 本就不装，被当硬依赖比成 missing（生产实锚=goldenFish 7 天恒 fail「2 missing deps」）。修复=marker 经 `packaging.markers.Marker.evaluate()` 评估，不适用当前平台的条件依赖不参与比对、入 `evidence.excluded_by_marker` 留痕；marker 语法解析失败保守参与比对（维持旧语义）。
+- **test**: tests/test_business_probe.py +2（CronScheduler 形态 gate 拒绝 skipped 守底/running 方法形态 False→fail）+tests/test_probe_extras.py +2（marker 平台排除+当前平台仍比对）。probe 组 57 绿。
+
 ## [1.237.0] - 2026-12-07
 
 ### r297 中间件重构轮：Lion 引导地址消费端单源收口（r296 判留④直兑）
