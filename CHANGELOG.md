@@ -2,6 +2,12 @@
 
 # Changelog
 
+## [1.238.1] - 2026-12-07
+
+### chore(deps): ironman-llm pin 升钉 0.52.0→0.53.0（S263 trace 持久化窗收尾欠账清偿）
+
+- S263 已将 ironman 发至 0c14918@0.53.0（本地+服务器树同 commit），nexus pin 未随——usercenter update-code 依赖门实测阻断「ironman=0.52.0(应 0.53.0)」。additive 升钉零行为变更面（r172 刀2 同构判例）。
+
 ## [1.238.0] - 2026-12-07
 
 ### sentinel r20 信号真值轮：探针判定三雷根治（假信号洪水让晨报行脱敏 14 天）
