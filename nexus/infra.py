@@ -31,29 +31,11 @@ class RetryConfig(BusinessConfig):
     max_backoff: float = 60.0
 
 
-class TimeoutConfig(BusinessConfig):
-    lion_key = "timeout"
-    owner = "shared"
-    description = "通用超时配置(LLM调用/HTTP请求/数据库查询,单位秒)"
-    llm_call: int = 60
-    http_request: int = 30
-    db_query: int = 10
-
-
 class AuthConfig(BusinessConfig):
     lion_key = "auth"
     owner = "shared"
     description = "认证配置(token过期时间,单位分钟)"
     access_token_expire_minutes: int = 1440
-
-
-class LlmQuotaConfig(BusinessConfig):
-    lion_key = "llm_quota"
-    owner = "shared"
-    description = "LLM配额(每日次数/最大并发/队列大小)"
-    daily_quota: int = 100
-    max_concurrent: int = 3
-    queue_max_size: int = 20
 
 
 async def _infra_url(key: str, env_key: str, default: str) -> str:
@@ -173,18 +155,9 @@ async def get_retry_config() -> dict[str, object]:
     return model.model_dump()
 
 
-async def get_timeout_config() -> dict[str, int]:
-    model = await TimeoutConfig.load()
-    return {k: int(v) for k, v in model.model_dump().items()}
-
-
 async def get_auth_config() -> dict[str, int]:
     model = await AuthConfig.load()
     return {k: int(v) for k, v in model.model_dump().items()}
 
 
-async def get_llm_quota_config() -> dict[str, int]:
-    model = await LlmQuotaConfig.load()
-    return {k: int(v) for k, v in model.model_dump().items()}
-
-__all__ = ["get_beememory_base_url", "get_llm_quota_config", "get_promptmanager_config", "get_uc_auth"]
+__all__ = ["get_beememory_base_url", "get_promptmanager_config", "get_uc_auth"]

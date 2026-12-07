@@ -58,7 +58,6 @@ __all__ = [
     "MEMORY_FENCE_CLOSE",
     "MEMORY_FENCE_OPEN",
     "fence_memory_block",
-    "GUEST_IDS",
     "RECALL_HEADER",
     "SNAPSHOT_HEADER",
     "as_date",

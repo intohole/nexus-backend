@@ -187,9 +187,6 @@ _REEXPORTS: dict[str, str] = {
     "VoiceRealtimeConfig": "nexus.voice_realtime",
     "register_voice_realtime_endpoints": "nexus.voice_realtime",
     "TTSStreamSession": "nexus.volc",
-    "SpiderSearchResponse": "nexus.web_search",
-    "SpiderSearchResult": "nexus.web_search",
-    "get_web_search_service": "nexus.web_search",
 }
 
 __all__ = list(_REEXPORTS)

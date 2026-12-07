@@ -2,6 +2,17 @@
 
 # Changelog
 
+## [1.242.0] - 2026-12-08
+
+### r304 公开面零消费死码批退役：四整模块级联退役+22 名撤导出+6 名死实现清除
+
+- **refactor(退役·四整模块)**: `nexus/document_ocr`(234 行)/`nexus/web_search_providers`(280 行)/`nexus/web_search`(136 行)/`nexus/browser`(345 行) 整模块退役（≈995 行）——全工作区 39 仓逐名三仪甄别（词面倒排全文本+形态 rg+包根/兄弟模块/懒 import 字符串四盲区+goldenFish vendor 副本定性=build.sh 整包复制非消费）生产消费零实锚；级联定谳=web_search 仅存消费链 web_search.py→SearchRecency 随 web_search 死而断，四模块互为孤岛全死。专测陪葬同删×4（test_document_ocr/test_web_search_identity/test_s82_websearch_maxchars/test_browser，共 444 行）。包根 `_REEXPORTS` 摘 SpiderSearchResponse/SpiderSearchResult/get_web_search_service 三行+守底金集同步。goldenFish 绿色包 vendor 副本下次打包自动瘦身。
+- **refactor(撤导出·22 名)**: 12 模块 `__all__` 摘名零消费公开面（council ERROR_KIND_EXCEPTION/image_ops TOKEN_PIXELS/lifecycle MODE_PURGE+TableReport+LifecycleReport+eligible_where/memory_common GUEST_IDS/memory_contract OverflowMode/memory_media 三常量/permissions ApiKeyDependencies+require_api_key/rag_quality citation_pattern/scheduler_gate 四名/skills SkillMetaView/vision DEFAULT_VISION_MODEL/vision_profiles VisionProfile+VisionPlan）——实现体保留（模块内消费实锚 int=1..11 逐名在案），仅公开导出面收缩防误消费；audit_dead_code --init-contract 绑定面 174=__all__ 174 零幽灵零影子。
+- **refactor(死实现·6 名)**: infra TimeoutConfig+LlmQuotaConfig 两类+get_timeout_config+get_llm_quota_config 两工厂（ext 命中定性=build/lib 副本噪音）+file_lifecycle PRIMITIVE_VERSION+three_d POLL_INTERVAL_MIN 零引用死实现删除。
+- 级联新死登记（不删留下一轮）：infra get_spider_config/get_spider_base_url（唯一消费者 web_search.py 随批退役）。
+- 移除公开面全清单（REL 门登记）：document_ocr 九名 DocumentReader/MIN_TEXT_CHARS/OcrEngine/OcrResult/RapidOcrEngine/TesseractEngine/VlmOcrEngine/get_document_reader/get_engine；web_search_providers 十四名 ContentSize/SearchRecency/ProviderSearchItem/ProviderSearchIntent/ProviderSearchResponse/SearchConfig/SearchProvider/ZhipuSearchProvider/TavilySearchProvider/SerpAPISearchProvider/register_provider/get_provider/list_providers/auto_register_providers；web_search 四名 WebSearchService/SpiderSearchResponse/SpiderSearchResult/get_web_search_service；撤导出二十二名 council:ERROR_KIND_EXCEPTION、image_ops:TOKEN_PIXELS、lifecycle:MODE_PURGE+lifecycle:TableReport+lifecycle:LifecycleReport+lifecycle:eligible_where、memory_common:GUEST_IDS、memory_contract:OverflowMode、memory_media:IMAGE_MEMORY_PREFIX+memory_media:DEFAULT_IMAGE_PROMPT+memory_media:MEDIA_SYSTEM_PROMPT、permissions:ApiKeyDependencies+permissions:require_api_key、rag_quality:citation_pattern、scheduler_gate:MODE_AUTO+scheduler_gate:MODE_GATED+scheduler_gate:MODE_OFF+scheduler_gate:scheduler_enabled_flag、skills:SkillMetaView、vision:DEFAULT_VISION_MODEL、vision_profiles:VisionProfile+vision_profiles:VisionPlan、infra:get_llm_quota_config。
+- 验证：pytest 串行全量绿（对账见报告）+ruff 本轮改动文件全 clean+init-contract exit 0。
+
 ## [1.241.0] - 2026-12-08
 
 ### r303 SQLite PRAGMA 装配族跨仓收归：nexus.sqlite_pragmas 原语+database 换核

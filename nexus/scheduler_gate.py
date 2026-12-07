@@ -79,6 +79,6 @@ def log_gate_refusal(logger: logging.Logger, decision: GateDecision, scheduler_n
 
 
 __all__ = [
-    "GateDecision", "scheduler_gate", "resolve_mode", "scheduler_enabled_flag",
-    "log_gate_refusal", "MODE_ENV", "ENABLED_ENV", "MODE_AUTO", "MODE_GATED", "MODE_OFF",
+    "GateDecision", "scheduler_gate", "resolve_mode", "log_gate_refusal",
+    "MODE_ENV", "ENABLED_ENV",
 ]

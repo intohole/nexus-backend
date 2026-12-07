@@ -42,7 +42,6 @@ __all__ = [
     "run_check",
     "repair_citations",
     "strip_citations",
-    "citation_pattern",
     "label_of",
 ]
 

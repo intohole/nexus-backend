@@ -103,7 +103,6 @@ __all__ = [
     "DEGRADE_EMPTY_INVALID_JSON",
     "DEGRADE_SEAT_FAILED",
     "DEGRADE_TIMEOUT_CAP",
-    "ERROR_KIND_EXCEPTION",
     "ERROR_KIND_TIMEOUT",
     "SeatResult",
     "first_error_kind",

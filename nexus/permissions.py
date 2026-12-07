@@ -266,11 +266,9 @@ def require_admin_id(*, detail: str = "需要管理员权限") -> Callable:
 __all__ = [
     "PermissionDependencies",
     "get_permission_deps",
-    "ApiKeyDependencies",
     "get_api_key_deps",
     "require_permission",
     "get_current_org_id_optional",
-    "require_api_key",
     "require_admin",
     "require_admin_id",
 ]

@@ -28,7 +28,6 @@ from nexus.skill_security import TEXT_SUFFIX, scan_skill_dir
 __all__ = [
     "SkillDirSpec",
     "SkillEntry",
-    "SkillMetaView",
     "SkillRegistry",
     "inject_skills",
     "render_skills_block",

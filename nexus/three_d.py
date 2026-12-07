@@ -36,7 +36,6 @@ TRIPO_BASE_URL = os.environ.get("THREE_D_TRIPO_BASE_URL", "https://openapi.tripo
 TRIPO_MODEL_VERSION = "v3.1-20260211"
 ASSET_CREDITS = 30.0
 ASSET_TASK_TIMEOUT_MIN = 30
-POLL_INTERVAL_MIN = 2
 
 CLASSIFY_SYSTEM = (
     "你是 3D 生成路由器。判断用户需求走哪条通道："

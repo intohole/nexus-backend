@@ -121,7 +121,6 @@ def prepare_data_url(
 
 __all__ = [
     "ImageMeta",
-    "TOKEN_PIXELS",
     "estimate_tokens",
     "prepare_bytes",
     "prepare_data_url",

@@ -372,5 +372,4 @@ __all__ = [
     "get_vision_service",
     "sniff_image_mime",
     "to_data_url",
-    "DEFAULT_VISION_MODEL",
 ]

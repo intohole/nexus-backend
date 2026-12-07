@@ -58,9 +58,6 @@ def compose_image_memory(description: str, prompt: str = "") -> str:
 
 __all__ = [
     "DEFAULT_IMAGE_MEMORY_MODEL",
-    "DEFAULT_IMAGE_PROMPT",
-    "IMAGE_MEMORY_PREFIX",
-    "MEDIA_SYSTEM_PROMPT",
     "MediaDescriber",
     "VisionDescriber",
     "compose_image_memory",

@@ -77,8 +77,6 @@ def detail_for(profile: str | None, explicit: str | None = None) -> str:
 
 __all__ = [
     "MODEL_VISION_TOKEN_CAPS",
-    "VisionProfile",
-    "VisionPlan",
     "detail_for",
     "plan_for",
     "plan_for_model",

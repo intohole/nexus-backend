@@ -50,5 +50,4 @@ __all__ = [
     "MemoryBudget",
     "MemoryOverflowError",
     "MemoryUnavailableError",
-    "OverflowMode",
 ]

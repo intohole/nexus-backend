@@ -15,8 +15,6 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-PRIMITIVE_VERSION = "nexus/file_lifecycle.py@r198"
-
 
 @dataclass
 class FileFace:

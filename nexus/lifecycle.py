@@ -379,7 +379,6 @@ def lifecycle_status(
 
 
 __all__ = [
-    "LifecyclePolicy", "LifecycleReport", "TableReport",
+    "LifecyclePolicy", "MODE_ARCHIVE",
     "enforce_lifecycle", "enforce_lifecycle_async", "lifecycle_status",
-    "eligible_where", "MODE_PURGE", "MODE_ARCHIVE",
 ]
