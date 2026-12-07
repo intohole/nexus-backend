@@ -97,6 +97,14 @@ class MemoryCache:
                 del self._cache[k]
             return len(expired)
 
+    async def invalidate(self, prefix: str) -> int:
+        """前缀批量失效，返回清除条数（与 SyncTTLCache.invalidate 对称）。"""
+        async with self._lock:
+            stale: list[str] = [k for k in self._cache if k.startswith(prefix)]
+            for k in stale:
+                del self._cache[k]
+            return len(stale)
+
     @property
     def size(self) -> int:
         return len(self._cache)

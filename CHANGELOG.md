@@ -2,6 +2,14 @@
 
 # Changelog
 
+## [1.236.0] - 2026-12-07
+
+### r295 中间件重构轮：原语对称面两刀（业务仓平行品直替供给）
+
+- **feat(retry)**: `is_sqlite_locked_error` 谓词单源（`nexus/utils/retry.py`）+`SQLITE_LOCKED_MARKERS` 三元组（database is locked / database table is locked / database disk image is malformed，financialKG 生产在役语义收归）——供 `with_retry(retry_on=...)` 消费，`with_retry` 本体零改动零漂移。直替消费=promptGenius `BaseDAO._retry_on_lock`（手搓 busy 指数退避循环退役）+financialKG `maintenance_service._is_locked_error`（本地谓词退役）。
+- **feat(cache)**: `MemoryCache.invalidate(prefix)` 前缀批量失效（`nexus/utils/cache.py`，返回清除条数，与 `SyncTTLCache.invalidate(prefix)` 命名与语义对称）——直替消费=lion `ConfigCache.invalidate_namespace` 内部换核（60 行 async TTL dict 手搓退役换 MemoryCache 单例）。
+- **test**: tests/test_retry.py +8 断言（三 marker 命中/大小写不敏感/类型无关消息判定/with_retry 集成两态）+tests/test_utils_cache.py 新文件 5 用例（前缀隔离/零命中/过期条目/并发原子性/LRU 边界共存）。
+
 ## [1.235.0] - 2026-12-07
 
 ### r172 刀2：ironman-llm pin 升钉 0.52.0（消费链路打通·r171 六新参通道解锁）

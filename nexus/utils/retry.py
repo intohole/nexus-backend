@@ -30,6 +30,19 @@ def is_retryable_error(error: Exception) -> bool:
     return False
 
 
+SQLITE_LOCKED_MARKERS: tuple[str, ...] = (
+    "database is locked",
+    "database table is locked",
+    "database disk image is malformed",
+)
+
+
+def is_sqlite_locked_error(error: Exception) -> bool:
+    """SQLite busy/锁竞争判定谓词，供 with_retry(retry_on=...) 消费。"""
+    message = str(error).lower()
+    return any(marker in message for marker in SQLITE_LOCKED_MARKERS)
+
+
 def backoff_delay(attempt: int, base_delay: float, max_delay: float) -> float:
     delay = min(base_delay * (2**attempt), max_delay)
     return delay + random.uniform(0, delay * 0.5)
