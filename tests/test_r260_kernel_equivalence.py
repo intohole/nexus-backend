@@ -86,7 +86,7 @@ async def test_b5_flag_off_byte_identical_spawn(tmp_path: Path, monkeypatch):
     assert spawn_prompt == harness.build_system_prompt()
     assert spawn_prompt == GOLDEN["spawn_prompt"]
     census = harness.memory_injection_census()
-    assert census == {"spawn_memory_injections": 0, "spawn_memory_hits": 0}
+    assert census == {"spawn_memory_injections": 0, "spawn_memory_hits": 0, "spawn_memory_dropped": 0}
 
 
 class _FakeBackend:

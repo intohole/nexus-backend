@@ -58,7 +58,7 @@ async def test_b5_flag_off_prompt_identical_to_plain():
     agent = await harness.spawn_react(name="lead")
     assert agent._system_prompt.startswith(plain[:200]) or agent._system_prompt == plain
     census = harness.memory_injection_census()
-    assert census == {"spawn_memory_injections": 0, "spawn_memory_hits": 0}
+    assert census == {"spawn_memory_injections": 0, "spawn_memory_hits": 0, "spawn_memory_dropped": 0}
 
 
 @pytest.mark.asyncio
@@ -72,7 +72,7 @@ async def test_b5_flag_on_injects_memory_and_counts(monkeypatch: pytest.MonkeyPa
     assert backend.snapshot_calls == 1
     assert "<memory_context" in agent._system_prompt, "旗开+backend 在位应注入记忆围栏段"
     census = harness.memory_injection_census()
-    assert census == {"spawn_memory_injections": 1, "spawn_memory_hits": 1}
+    assert census == {"spawn_memory_injections": 1, "spawn_memory_hits": 1, "spawn_memory_dropped": 0}
 
 
 @pytest.mark.asyncio
@@ -82,7 +82,7 @@ async def test_b5_flag_on_without_backend_falls_back_plain(monkeypatch: pytest.M
     harness = build_agent_harness(HarnessProfile(app_name="demo", model="test-model"), llm_executor=_Executor())
     agent = await harness.spawn_react(name="lead")
     census = harness.memory_injection_census()
-    assert census == {"spawn_memory_injections": 0, "spawn_memory_hits": 0}
+    assert census == {"spawn_memory_injections": 0, "spawn_memory_hits": 0, "spawn_memory_dropped": 0}
     assert "<memory_context" not in agent._system_prompt
 
 
