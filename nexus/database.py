@@ -74,21 +74,18 @@ class DatabaseManager:
             self._register_sqlite_pragma()
 
     def _register_sqlite_pragma(self) -> None:
-        from sqlalchemy import event
+        from nexus.sqlite_pragmas import register_sqlite_pragmas
 
         engine = self._engine
         if engine is None:
             return
 
-        @event.listens_for(engine.sync_engine, "connect")
-        def _set_sqlite_pragma(dbapi_connection, connection_record) -> None:
-            cursor = dbapi_connection.cursor()
-            cursor.execute("PRAGMA journal_mode=WAL")
-            cursor.execute("PRAGMA busy_timeout=5000")
-            cursor.execute("PRAGMA synchronous=NORMAL")
-            cursor.execute("PRAGMA cache_size=-64000")
-            cursor.execute("PRAGMA foreign_keys=ON")
-            cursor.close()
+        register_sqlite_pragmas(
+            engine.sync_engine,
+            synchronous="NORMAL",
+            cache_size=-64000,
+            foreign_keys=True,
+        )
 
     async def close(self) -> None:
         if self._engine is not None:

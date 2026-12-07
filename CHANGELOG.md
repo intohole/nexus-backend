@@ -2,6 +2,16 @@
 
 # Changelog
 
+## [1.241.0] - 2026-12-08
+
+### r303 SQLite PRAGMA 装配族跨仓收归：nexus.sqlite_pragmas 原语+database 换核
+
+- **feat(sqlite_pragmas)**: 新模块 `nexus.sqlite_pragmas` 两公开函数（`__all__` 登记）——`install_sqlite_pragmas(connection, *, journal_mode="WAL", busy_timeout_ms=5000, synchronous=None, foreign_keys=None, wal_autocheckpoint=None, cache_size=None, temp_store=None, mmap_size=None)`（dbapi 连接级 pragma 逐条安装，cursor finally 关闭；对 sqlite3.Connection 与 aiosqlite AsyncAdapt 适配连接均工作）+`register_sqlite_pragmas(engine, **options)`（引擎 connect 事件注册；AsyncEngine 自动转 sync_engine；非 sqlite dialect 注册即 no-op）。消费实锚=18 仓手搓 PRAGMA 装配族直替（codeBlock/aiPet/sentinel/beeMemory/lyra/nexus-agent/tutorCrew/geniusStudent/travelMate/promptManager/oneNote/miniDeploy/moutain/userFeedback/WisePath/lion/goldenStock/resumeAI，逐仓参数显式保真）。
+- **refactor(database)**: `DatabaseManager._register_sqlite_pragma` 五件套硬编码换核调 `register_sqlite_pragmas`（synchronous/cache_size/foreign_keys 显式传参保真，journal_mode/busy_timeout 走默认档）——既有守底 test_database_sqlite_pragma 两用例零改全绿=行为等价实证。
+- 守底：test_sqlite_pragmas.py ×7（默认档/None 逐条禁用/定制参数全保真/sync engine 每连接/AsyncEngine 直挂防呆/非 sqlite dialect no-op/cursor 异常关闭）+test_database_sqlite_pragma.py ×2 回归绿。
+- 钉版 ironman-llm==0.55.0 随版（0.55.0 加固窗已发，r302 0.54.0 钉滞后清偿）。
+
+
 ## [1.240.0] - 2026-12-07
 
 ### r302 公共面声明面收口批：S219 gate 14 对 declare 清偿+voice 私有面公开化
