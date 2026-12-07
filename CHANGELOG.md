@@ -2,6 +2,19 @@
 
 # Changelog
 
+## [1.240.0] - 2026-12-07
+
+### r302 公共面声明面收口批：S219 gate 14 对 declare 清偿+voice 私有面公开化
+
+- **feat(judge)**: 新声明面 `__all__ = ["NO_CROSS_FAMILY_NOTE", "resolve_judge_model"]`（MiaoBi judge_model.py:4 跨仓消费实锚）。
+- **feat(user_auth)**: `__all__` 补 `UserAuthDeps`（oneNote dependencies.py:8 跨仓消费实锚）。
+- **feat(web_extract)**: `__all__` 补 `resolve_and_check`（goldenFish/resumeAI/smartCode/yiwei 四仓消费实锚，均与 WebExtractError 同行 import）。
+- **feat(utils.retry)**: 新声明面 `__all__ = ["is_sqlite_locked_error"]`（financialKG/promptGenius 消费实锚，r295 谓词直替面）。
+- **feat(utils.time)**: 新声明面 `__all__ = ["iso_utc"]`（beeMemory/miniDeploy/usercenter 三仓薄壳消费实锚，r298 iso_utc 刀消费面）。
+- **feat(feature_flags)**: 新声明面 `__all__ = ["reset_feature_flags"]`（nexus-agent tests/test_s256_memory_tail.py 测试消费实锚）。
+- **feat(voice)**: 新公开名 `transcribe_upload`（`= _transcribe_upload` 类级绑定别名，函数本为复用设计）+声明面——arcade main.py:25 私有面错血直呼（`import _transcribe_upload as transcribe_upload`）正路直替，arcade 同轮一行换核。
+- 钉版 ironman-llm==0.54.0 随版。
+
 ## [1.239.0] - 2026-12-07
 
 ### r298 中间件面架构评审修复批：通道原语化+包内重复合并+时间序列化单源

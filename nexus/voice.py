@@ -59,3 +59,8 @@ def register_voice_endpoints(app: FastAPI, prefix: str = "/api/v1") -> None:
     @app.post(f"{prefix}/voice/transcribe")
     async def voice_transcribe(file: UploadFile) -> dict[str, object]:
         return await _transcribe_upload(file)
+
+
+transcribe_upload = _transcribe_upload
+
+__all__ = ["transcribe_upload"]

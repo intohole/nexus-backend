@@ -95,3 +95,6 @@ def iso_utc(value: datetime | None) -> str | None:
         return None
     dt = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
     return dt.isoformat()
+
+
+__all__ = ["iso_utc"]

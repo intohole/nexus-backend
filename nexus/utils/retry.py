@@ -100,3 +100,6 @@ async def with_retry(
     if raise_on_exhaust and last_error is not None:
         raise RetryExhausted(last_error, max_retries + 1) from last_error
     return None
+
+
+__all__ = ["is_sqlite_locked_error"]

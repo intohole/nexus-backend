@@ -35,3 +35,6 @@ def get_feature_flags() -> FeatureFlags:
 def reset_feature_flags() -> None:
     global _flags
     _flags = None
+
+
+__all__ = ["reset_feature_flags"]
