@@ -2,6 +2,13 @@
 
 # Changelog
 
+## [1.242.1] - 2026-12-08
+
+### S268 中间件死码普查族窗顺带刀：infra get_spider_config 死实现退役+get_spider_base_url 翻案保留
+
+- **refactor(死实现·1 名)**: `nexus/infra.py` get_spider_config（非公开面，`__all__` 无涉）零消费退役——显式 40 仓 rg 词边界复核零命中；**get_spider_base_url 翻案保留**：goldenStock goldenstock_app/news/ingestion.py:138 懒 import 活消费实锚（S266「级联新死」判定系普查器漏判——消费自 10-29 5ee469a 即在树，S266 流式 census 未逮；教训=显式全仓 rg 补核列为死码窗第四仪）。
+- 验证：pytest 全量 1749 passed 1 skipped 零红+REL 门 exit 0（公开面零变化）。
+
 ## [1.242.0] - 2026-12-08
 
 ### r304 公开面零消费死码批退役：四整模块级联退役+22 名撤导出+6 名死实现清除
