@@ -2,6 +2,15 @@
 
 # Changelog
 
+## [1.247.0] - 2026-12-09
+
+### r308 写死参数透传批（nexus 侧）+ 钉版随升
+
+- **feat(params)**: ServiceClient 凭证 TTL/裕量/HTTP 超时三键+discovery 退避超时三键+bm_sdk 探针超时+流式空内容重试上限+memory 渲染链 header/footer 四层签名透传+vision 帽表 env JSON+three_d 重试上限+volc ARK 轮询双键+DATABASE__SQLITE_SYNCHRONOUS/CACHE_SIZE 入 DatabaseConfig（r307 遗留清池第二批，详 middleware rounds/r308.md）。
+- **chore(deps)**: 钉版 ironman-llm==0.65.0（r308 九件 env 化发版）。
+- **test**: 守底 +31（注入生效+漂移键不生效双断言形态），全量 1807 绿。
+
+
 ## [1.244.0] - 2026-12-08
 
 ### 独立债清偿：历史压缩 floor 保最新轮 + 技能正文/资源截断模型可见
