@@ -196,6 +196,24 @@ class AgentHarness(KernelHarness):
 
     # ---- spawn 兼容缝（r259 形态：旗读缝在 nexus，kernel 收显式参数）----
 
+    async def spawn_chat(
+        self,
+        name: str = "chat_agent",
+        system_prompt: str | None = None,
+        extra_sections: Sequence[PromptSection] = (),
+        inject_memory: bool | None = None,
+        hooks: Sequence[object] | None = None,
+        config_overrides: dict[str, object] | None = None,
+    ):
+        return await super().spawn_chat(
+            name=name,
+            system_prompt=system_prompt,
+            extra_sections=extra_sections,
+            inject_memory=self.memory_injection_enabled() if inject_memory is None else inject_memory,
+            hooks=hooks,
+            config_overrides=config_overrides,
+        )
+
     async def spawn_react(
         self,
         name: str = "agent",
