@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from dataclasses import dataclass
 from typing import Literal
@@ -43,9 +44,19 @@ _ALIASES: dict[str, str] = {
 }
 
 MODEL_VISION_TOKEN_CAPS: dict[str, int] = {"deepseek-flash": 1024}
-MODEL_VISION_TOKEN_CAPS.update(
-    json.loads(os.getenv("NEXUS_VISION_TOKEN_CAPS", "") or "{}")
-)
+# env JSON 合并覆盖（r308）：坏 JSON/非法结构告警+保留默认表，不让配置错配炸 import
+_raw_vision_caps = os.getenv("NEXUS_VISION_TOKEN_CAPS", "").strip()
+if _raw_vision_caps:
+    try:
+        _parsed = json.loads(_raw_vision_caps)
+        if isinstance(_parsed, dict):
+            MODEL_VISION_TOKEN_CAPS.update(_parsed)
+        else:
+            logging.getLogger("nexus.vision_profiles").warning(
+                "NEXUS_VISION_TOKEN_CAPS not a dict, keeping defaults")
+    except ValueError:
+        logging.getLogger("nexus.vision_profiles").warning(
+            "NEXUS_VISION_TOKEN_CAPS invalid JSON, keeping defaults")
 
 
 def resolve_profile(profile: str | None) -> str:

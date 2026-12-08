@@ -33,6 +33,15 @@ class TestServiceClientTtl:
             "import nexus.service_client as m; print(m._SERVICE_TOKEN_TTL, m._REFRESH_MARGIN, m._SERVICE_HTTP_TIMEOUT)")
         assert out == "900 60 10.0"
 
+    def test_http_timeout_wired_into_client(self):
+        """消费点 wiring 断言：Timeout 必须引用常量（防死键——常量定义但消费点未接）。"""
+        import inspect
+
+        import nexus.service_client as m
+        src = inspect.getsource(m.ServiceClient._get_client)
+        assert "_SERVICE_HTTP_TIMEOUT" in src
+        assert "httpx.Timeout(10.0" not in src
+
     def test_injected_keys_apply(self):
         out = _run_isolated(
             "import nexus.service_client as m; print(m._SERVICE_TOKEN_TTL, m._REFRESH_MARGIN, m._SERVICE_HTTP_TIMEOUT)",
@@ -180,19 +189,25 @@ class TestVisionTokenCaps:
         import importlib
 
         from nexus import vision_profiles
-        importlib.reload(vision_profiles)
-        assert vision_profiles.MODEL_VISION_TOKEN_CAPS["glm-4v"] == 2048
-        assert vision_profiles.MODEL_VISION_TOKEN_CAPS["deepseek-flash"] == 512
-        monkeypatch.delenv("NEXUS_VISION_TOKEN_CAPS")
-        importlib.reload(vision_profiles)
+        try:
+            importlib.reload(vision_profiles)
+            assert vision_profiles.MODEL_VISION_TOKEN_CAPS["glm-4v"] == 2048
+            assert vision_profiles.MODEL_VISION_TOKEN_CAPS["deepseek-flash"] == 512
+        finally:
+            monkeypatch.delenv("NEXUS_VISION_TOKEN_CAPS")
+            importlib.reload(vision_profiles)
 
     def test_invalid_json_keeps_default(self, monkeypatch):
-        monkeypatch.setenv("NEXUS_VISION_TOKEN_CAPS", "{broken")
+        """坏 JSON/非 dict 容错：告警+保留默认表，不让配置错配炸 import。"""
         import importlib
 
         from nexus import vision_profiles
-        with pytest.raises(Exception):
-            importlib.reload(vision_profiles)
+        monkeypatch.setenv("NEXUS_VISION_TOKEN_CAPS", "{broken")
+        importlib.reload(vision_profiles)
+        assert vision_profiles.MODEL_VISION_TOKEN_CAPS == {"deepseek-flash": 1024}
+        monkeypatch.setenv("NEXUS_VISION_TOKEN_CAPS", "[1, 2]")
+        importlib.reload(vision_profiles)
+        assert vision_profiles.MODEL_VISION_TOKEN_CAPS == {"deepseek-flash": 1024}
         monkeypatch.delenv("NEXUS_VISION_TOKEN_CAPS")
         importlib.reload(vision_profiles)
 
@@ -271,3 +286,12 @@ class TestMemoryTemplateSignature:
         sig = inspect.signature(recall_context)
         assert sig.parameters["header"].default == ""
         assert sig.parameters["footer"].default == ""
+
+    def test_custom_header_with_braces_falls_back(self):
+        """业务文案含裸 { } 时 format 回退原串不炸渲染。"""
+        from nexus.memory import render_memory_context_bounded
+        payload = {"memories": [{"content": "测试记忆", "created_at": "2026-12-09"}]}
+        text, readout = render_memory_context_bounded(
+            payload, kind="recall", header="用户{name}的记忆（{count}）", footer="尾")
+        assert "用户{name}的记忆" in text
+        assert readout["n_items"] == 1

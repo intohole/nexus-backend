@@ -26,6 +26,15 @@ logger = logging.getLogger("nexus.memory")
 _TRUNCATION_NOTE = "（另有 {dropped} 条记忆因预算截断，未注入）"
 
 
+def _format_count(template: str, count: int) -> str:
+    """自定义 header 的 {count} 填充：业务文案含裸 { } 时回退原串不炸渲染。"""
+    try:
+        return template.format(count=count)
+    except (KeyError, IndexError, ValueError):
+        logger.warning("custom memory header has invalid placeholder, using raw string")
+        return template
+
+
 def render_memory_context(
     payload: dict, *, self_app: str = "", kind: str = "", header: str = "", footer: str = ""
 ) -> str:
@@ -86,7 +95,7 @@ def render_memory_context_bounded(
     kept = lines
     dropped = 0
     if budget_chars is not None and budget_chars > 0:
-        overhead = len(header.format(count=len(lines))) + footer_len + fence_cost + 8
+        overhead = len(_format_count(header, len(lines))) + footer_len + fence_cost + 8
         room = budget_chars - overhead
         kept = []
         used = 0
@@ -103,7 +112,7 @@ def render_memory_context_bounded(
                 used -= len(kept[-1]) + 1
                 kept.pop()
                 dropped += 1
-    parts = [header.format(count=len(kept))] + kept
+    parts = [_format_count(header, len(kept))] + kept
     if dropped > 0:
         parts.append(_TRUNCATION_NOTE.format(dropped=dropped))
     parts.append(footer or FOOTER)

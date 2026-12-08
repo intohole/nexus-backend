@@ -219,7 +219,10 @@ class BeeMemorySDK(BaseAsyncClient):
         return await self._request("POST", "/api/memory/app/config/ensure", data=payload)
 
     async def health_check(self, timeout: float | None = None) -> bool:
-        probe_timeout = timeout or float(os.getenv("NEXUS_BM_HEALTH_TIMEOUT_S", "") or 3.0)
+        probe_timeout = (
+            float(timeout) if timeout is not None
+            else float(os.getenv("NEXUS_BM_HEALTH_TIMEOUT_S", "") or 3.0)
+        )
         try:
             await self._resolve_base_url()
             client = await self._get_client()
