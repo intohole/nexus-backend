@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from typing import Optional
 
 from nexus.utils.cache import SyncTTLCache
 
-_DEFAULT_MAXSIZE: int = 256
-_DEFAULT_TTL: int = 3600  # 1 hour
+# env 口与 vision_cache 对齐（NEXUS_VISION_CACHE_MAXSIZE/TTL 同形态）
+_DEFAULT_MAXSIZE: int = int(os.environ.get("NEXUS_PROMPT_CACHE_MAXSIZE", "256"))
+_DEFAULT_TTL: int = int(os.environ.get("NEXUS_PROMPT_CACHE_TTL", "3600"))  # 1 hour
 
 
 class PromptCache:

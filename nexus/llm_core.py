@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 from nexus.circuit_breaker import get_llm_circuit, llm_provider_key, record_llm_outcome
 from nexus.credits import credits_gateway_handled
 from nexus.llm_budget import (
+    DEFAULT_TEMPERATURE,
     DEFAULT_THINKING_BUDGET,
     OutputMode,
     canonicalize_task_type,
@@ -115,7 +116,7 @@ class LLMCore:
                 enable_thinking, thinking_budget,
             )
         )
-        temp = 0.7 if budget_temp is None else budget_temp
+        temp = DEFAULT_TEMPERATURE if budget_temp is None else budget_temp
         eff_max: int = budget_max if budget_max is not None else DEFAULT_MAX_OUTPUT_TOKENS
         eff_thinking: bool = budget_thinking if budget_thinking is not None else False
         eff_thinking_budget: int = (budget_thinking_budget

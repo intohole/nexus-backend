@@ -1,6 +1,7 @@
 """LLM 输出预算：按任务类型解析 token 预算与输出模式。"""
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
@@ -30,6 +31,13 @@ PROSE_HINT = (
 )
 
 DEFAULT_THINKING_BUDGET = 8192
+
+# 默认对话温度单源（三消费面：llm_core._prepare_call 末级兜底 /
+# resolve_effective_budget 档位无温度兜底 / resilient_ask 签名默认）。
+# env 为启动级覆盖（import 时读一次，改后重启生效）；探针基线不消费此键。
+DEFAULT_TEMPERATURE: float = float(
+    os.environ.get("NEXUS_LLM_DEFAULT_TEMPERATURE", "0.7")
+)
 
 TASK_BUDGETS: dict[str, TaskBudget] = {
     "chat": TaskBudget(max_tokens=512, output_mode=OutputMode.CONCISE, thinking=False),
@@ -78,7 +86,7 @@ def resolve_effective_budget(
         return max_tokens, temperature, output_mode, enable_thinking, thinking_budget
     resolved_max = max_tokens if max_tokens is not None else budget.max_tokens
     resolved_temp = temperature if temperature is not None else (
-        budget.temperature if budget.temperature is not None else 0.7
+        budget.temperature if budget.temperature is not None else DEFAULT_TEMPERATURE
     )
     resolved_mode = output_mode if output_mode is not None else budget.output_mode
     resolved_thinking = enable_thinking if enable_thinking is not None else budget.thinking

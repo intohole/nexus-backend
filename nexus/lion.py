@@ -20,8 +20,8 @@ _lion_instance: Optional["LionIntegration"] = None
 class LionConfigError(RuntimeError):
     """Lion 配置拉取失败（不可达/鉴权失败/SDK 缺失）。禁止静默降级掩盖问题。"""
 
-# P0: 配置热更新 - 降低缓存 TTL（300s → 60s），让用户改完配置 60s 内生效
-_CACHE_TTL: int = 60
+# 配置缓存 TTL（历史 P0 调参 300s → 60s 的写死面已透出 env；改后重启生效）
+_CACHE_TTL: int = int(os.environ.get("NEXUS_LION_CACHE_TTL_S", "60"))
 _USAGE_FLUSH_INTERVAL: float = 300.0
 
 

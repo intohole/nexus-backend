@@ -325,12 +325,23 @@ class CostGuard:
 _cost_guard: Optional[CostGuard] = None
 
 
+def _default_cost_budget() -> CostBudget:
+    """未显式传 budget 时的兜底预算：env 覆盖 > CostBudget 字段默认。
+    sync 工厂不接 lion（lion 读通道 r152 后为 async-only，async 引导原语
+    立项前禁偷做——backlog B2）。"""
+    return CostBudget(
+        max_tokens=int(os.environ.get("NEXUS_COST_BUDGET_MAX_TOKENS", "100000")),
+        max_cost_usd=float(os.environ.get("NEXUS_COST_BUDGET_MAX_COST_USD", "10.0")),
+        warning_threshold=float(os.environ.get("NEXUS_COST_BUDGET_WARNING_THRESHOLD", "0.8")),
+    )
+
+
 def get_cost_guard(budget: Optional[CostBudget] = None,
                    data_path: Optional[Path] = None) -> CostGuard:
     global _cost_guard
     if _cost_guard is None:
         env_path = os.getenv("NEXUS_COST_GUARD_DB")
-        _cost_guard = CostGuard(budget=budget,
+        _cost_guard = CostGuard(budget=budget or _default_cost_budget(),
                                 data_path=Path(env_path) if env_path else data_path)
     return _cost_guard
 

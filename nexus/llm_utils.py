@@ -171,6 +171,9 @@ async def with_llm_retry(
     timeout: float = 60.0,
     max_retries: int = 3,
     non_retryable: tuple = (),
+    backoff_base: float = 2.0,
+    error_backoff_base: float = 1.0,
+    retry_after_cap: float = 60.0,
 ) -> T:
     last_error: Exception | None = None
     for attempt in range(max(1, max_retries)):
@@ -184,7 +187,7 @@ async def with_llm_retry(
             logger.warning("LLM timeout, attempt %d/%d", attempt + 1, max_retries)
             if attempt == max_retries - 1:
                 raise last_error from exc
-            await asyncio.sleep(2.0 * (attempt + 1))
+            await asyncio.sleep(backoff_base * (attempt + 1))
         except Exception as e:
             last_error = e
             if non_retryable and isinstance(e, non_retryable):
@@ -198,11 +201,11 @@ async def with_llm_retry(
                 raise
             retry_after = _extract_retry_after(e)
             if retry_after is not None:
-                wait_time = min(retry_after, 60.0)
+                wait_time = min(retry_after, retry_after_cap)
                 logger.info("LLM rate limited, waiting %ss (retry_after)", wait_time)
                 await asyncio.sleep(wait_time)
             else:
-                await asyncio.sleep(1.0 * (attempt + 1))
+                await asyncio.sleep(error_backoff_base * (attempt + 1))
     if last_error is not None:
         raise last_error
     raise RuntimeError(f"with_llm_retry exhausted with no attempt made (max_retries={max_retries!r})")

@@ -15,22 +15,24 @@ from typing import Callable, Optional
 from nexus.circuit_breaker import (
     CircuitBreakerConfig,
     CircuitBreakerOpenError,
+    circuit_config_from_env,
     get_circuit_breaker,
 )
 from nexus.cost_guard import CostBudgetExceededError, get_cost_guard
 from nexus.llm import get_llm_service
+from nexus.llm_budget import DEFAULT_TEMPERATURE
 from nexus.llm_utils import error_body_snippet, is_retryable_error
 from nexus.llm_json import parse_llm_json
 from nexus.logging import get_logger
 
 logger = get_logger("nexus.resilient_llm")
 
-_CB_CONFIG = CircuitBreakerConfig(
+_CB_CONFIG = circuit_config_from_env("NEXUS_LLM_ALIAS_CIRCUIT", CircuitBreakerConfig(
     failure_threshold=5,
     recovery_timeout=60.0,
     half_open_max_calls=2,
     success_threshold=2,
-)
+))
 
 
 def _alias_circuit_name(alias: str) -> str:
@@ -46,7 +48,7 @@ async def resilient_ask(
     prompt: str,
     *,
     system: str = "",
-    temperature: float = 0.7,
+    temperature: float = DEFAULT_TEMPERATURE,
     max_tokens: Optional[int] = 2000,
     alias: str = "default",
     timeout: float = 30.0,

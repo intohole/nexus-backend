@@ -327,6 +327,10 @@ class NotifyClient:
         """
         if not ids:
             return {}
+        if len(ids) > 100:
+            # 服务端 read-status 端点 >100 ids 直接 422（notifyCenter 契约硬限），
+            # 此处对齐截断；静默截断会让「证据链缺失」语义扩散（教训#373），显式告警
+            logger.warning("Notify read_status: %d ids exceed server limit 100, truncated", len(ids))
         try:
             resp: httpx.Response = await self._call("GET", "/api/notify/read-status",
                 params={"ids": ",".join(str(i) for i in ids[:100])},

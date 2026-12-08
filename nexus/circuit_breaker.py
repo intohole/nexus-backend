@@ -10,6 +10,7 @@ r227 LLM 面换核：通道级熔断（llm:{provider} 键）替代全局 llm_gat
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 from dataclasses import dataclass, field
 from enum import Enum
@@ -243,12 +244,30 @@ class CircuitBreaker:
 
 _circuit_breakers: Dict[str, CircuitBreaker] = {}
 _LLM_CIRCUIT_PREFIX = "llm:"
-_LLM_CONFIG = CircuitBreakerConfig(
+
+
+def circuit_config_from_env(env_prefix: str, defaults: CircuitBreakerConfig) -> CircuitBreakerConfig:
+    """熔断阈值 env 覆盖单源（provider 族/alias 族分前缀独立键，两族粒度与
+    默认值均不同，禁止单值收敛——provider 通道 30s/半开3，alias 通道 60s/半开2）。
+    import 时读一次，改后重启生效。"""
+    return CircuitBreakerConfig(
+        failure_threshold=int(os.environ.get(f"{env_prefix}_FAILURE_THRESHOLD",
+                                             defaults.failure_threshold)),
+        recovery_timeout=float(os.environ.get(f"{env_prefix}_RECOVERY_TIMEOUT_S",
+                                              defaults.recovery_timeout)),
+        half_open_max_calls=int(os.environ.get(f"{env_prefix}_HALF_OPEN_MAX_CALLS",
+                                               defaults.half_open_max_calls)),
+        success_threshold=int(os.environ.get(f"{env_prefix}_SUCCESS_THRESHOLD",
+                                             defaults.success_threshold)),
+    )
+
+
+_LLM_CONFIG = circuit_config_from_env("NEXUS_LLM_CIRCUIT", CircuitBreakerConfig(
     failure_threshold=5,
     recovery_timeout=30.0,
     half_open_max_calls=3,
     success_threshold=2,
-)
+))
 
 
 def get_circuit_breaker(name: str, config: Optional[CircuitBreakerConfig] = None) -> CircuitBreaker:
