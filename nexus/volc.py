@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import os
 import ssl
 import struct
 import time
@@ -27,8 +28,8 @@ from nexus.logging import get_logger
 
 logger = get_logger("nexus.volc")
 
-_ARK_POLL_INTERVAL = 5.0
-_ARK_POLL_TIMEOUT = 900.0
+_ARK_POLL_INTERVAL = float(os.getenv("NEXUS_ARK_POLL_INTERVAL_S", "") or 5.0)
+_ARK_POLL_TIMEOUT = float(os.getenv("NEXUS_ARK_POLL_TIMEOUT_S", "") or 900.0)
 _TTS_WS_URL = "wss://openspeech.bytedance.com/api/v3/tts/bidirection"
 _TTS_RESOURCE_ID = "seed-tts-2.0"
 _TTS_SESSION_TIMEOUT = 120.0

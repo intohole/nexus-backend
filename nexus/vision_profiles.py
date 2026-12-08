@@ -1,6 +1,8 @@
 """视觉任务档位：把业务语义 profile 映射为 detail/尺寸/token 预算。"""
 from __future__ import annotations
 
+import json
+import os
 from dataclasses import dataclass
 from typing import Literal
 
@@ -41,6 +43,9 @@ _ALIASES: dict[str, str] = {
 }
 
 MODEL_VISION_TOKEN_CAPS: dict[str, int] = {"deepseek-flash": 1024}
+MODEL_VISION_TOKEN_CAPS.update(
+    json.loads(os.getenv("NEXUS_VISION_TOKEN_CAPS", "") or "{}")
+)
 
 
 def resolve_profile(profile: str | None) -> str:

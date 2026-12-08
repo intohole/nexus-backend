@@ -1,6 +1,7 @@
 """LLM 调用辅助：输出纪律注入、前缀纪律装配、命名空间解析、消息转换与用量记账。"""
 from __future__ import annotations
 
+import os
 from datetime import datetime, timezone
 from typing import AsyncGenerator, Iterable, Optional
 
@@ -10,6 +11,8 @@ from nexus.llm_utils import LLMEmptyContentError
 from nexus.logging import get_logger
 
 logger = get_logger("nexus.llm_helpers")
+
+_STREAM_EMPTY_MAX_ATTEMPTS: int = int(os.getenv("NEXUS_STREAM_EMPTY_MAX_ATTEMPTS", "") or 2)
 
 
 def with_tail_context(user_content: str, *blocks: str) -> str:
@@ -174,7 +177,7 @@ async def stream_chunks(
     has_content: bool = False
     think_filter = ThinkStreamFilter()
     last_model: str = "unknown"
-    max_attempts: int = 2
+    max_attempts: int = _STREAM_EMPTY_MAX_ATTEMPTS
     # r272 刀23（狩猎C P2）：跨 attempt 累计记账——每轮 attempt 是一次真实 provider
     # 计费调用，空内容重试时旧形态 last_usage 直接覆盖=首轮 token 从 metrics 与
     # credits 扣费双双漏记（provider 已计费、ironman 正门已记账，唯独平台侧漏收）。

@@ -82,8 +82,8 @@ class DatabaseManager:
 
         register_sqlite_pragmas(
             engine.sync_engine,
-            synchronous="NORMAL",
-            cache_size=-64000,
+            synchronous=self._config.database.sqlite_synchronous,
+            cache_size=self._config.database.sqlite_cache_size,
             foreign_keys=True,
         )
 

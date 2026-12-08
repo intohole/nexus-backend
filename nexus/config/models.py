@@ -12,6 +12,8 @@ class DatabaseConfig(BaseSettings):
     pool_recycle: int = Field(default=3600, description="连接回收时间(秒)")
     echo: bool = Field(default=False, description="是否打印SQL")
     sqlite_pragma: bool = Field(default=True, description="是否启用SQLite PRAGMA优化")
+    sqlite_synchronous: str = Field(default="NORMAL", description="SQLite synchronous PRAGMA 值")
+    sqlite_cache_size: int = Field(default=-64000, description="SQLite cache_size PRAGMA 值(KiB)")
 
     model_config = SettingsConfigDict(extra="ignore")
 

@@ -36,6 +36,7 @@ TRIPO_BASE_URL = os.environ.get("THREE_D_TRIPO_BASE_URL", "https://openapi.tripo
 TRIPO_MODEL_VERSION = "v3.1-20260211"
 ASSET_CREDITS = 30.0
 ASSET_TASK_TIMEOUT_MIN = 30
+PROGRAMMATIC_MAX_ATTEMPTS: int = int(os.getenv("THREE_D_PROGRAMMATIC_MAX_ATTEMPTS", "") or 3)
 
 CLASSIFY_SYSTEM = (
     "你是 3D 生成路由器。判断用户需求走哪条通道："
@@ -110,7 +111,7 @@ class ThreeDService:
         from nexus.llm import get_llm_service
 
         feedback = ""
-        for attempt in range(3):
+        for attempt in range(PROGRAMMATIC_MAX_ATTEMPTS):
             ask = f"需求：{prompt}\n{feedback}\n请输出完整 HTML。" if feedback else f"需求：{prompt}\n请输出完整 HTML。"
             html = await get_llm_service().ask(
                 ask, system=WRITER_SYSTEM, task_type="three_d_write",
@@ -123,7 +124,9 @@ class ThreeDService:
             except ThreeDGuardError as exc:
                 feedback = f"上一版未通过静态预检：{exc}。修正后重新输出完整 HTML。"
                 logger.warning("three_d programmatic attempt %s guard reject: %s", attempt + 1, exc)
-        raise ThreeDAssetError("程序化生成连续 3 次未通过预检，请改述需求或走资产通道")
+        raise ThreeDAssetError(
+            f"程序化生成连续 {PROGRAMMATIC_MAX_ATTEMPTS} 次未通过预检，请改述需求或走资产通道"
+        )
 
     async def create_asset_preview(
         self, db: AsyncSession, user_id: int | str, prompt: str

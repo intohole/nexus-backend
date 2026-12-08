@@ -26,18 +26,29 @@ logger = logging.getLogger("nexus.memory")
 _TRUNCATION_NOTE = "（另有 {dropped} 条记忆因预算截断，未注入）"
 
 
-def render_memory_context(payload: dict, *, self_app: str = "", kind: str = "") -> str:
+def render_memory_context(
+    payload: dict, *, self_app: str = "", kind: str = "", header: str = "", footer: str = ""
+) -> str:
     """beeMemory v1/recall 或 v1/snapshot 信封 → 注入文本块；空/错误信封返回空串。
 
     kind 缺省自动识别：信封带 empty_reason/analysis 视为 recall，否则 snapshot。
     self_app 传入调用方自身 app 名时，同源记忆不标注来源（跨应用来源才标注）。
+    header/footer 业务侧自定义文案（空=模块默认模板）。
     """
-    text, _readout = render_memory_context_bounded(payload, self_app=self_app, kind=kind)
+    text, _readout = render_memory_context_bounded(
+        payload, self_app=self_app, kind=kind, header=header, footer=footer
+    )
     return text
 
 
 def render_memory_context_bounded(
-    payload: dict, *, self_app: str = "", kind: str = "", budget_chars: int | None = None
+    payload: dict,
+    *,
+    self_app: str = "",
+    kind: str = "",
+    budget_chars: int | None = None,
+    header: str = "",
+    footer: str = "",
 ) -> tuple[str, dict]:
     """带注入预算的渲染（S176 AM4）：超限分层截断（尾部条目先截）+注入量读数。
 
@@ -69,8 +80,8 @@ def render_memory_context_bounded(
         lines.append(f"- {content}{note}")
     if not lines:
         return "", readout
-    header = SNAPSHOT_HEADER if kind == "snapshot" else RECALL_HEADER
-    footer_len = len(FOOTER)
+    header = header or (SNAPSHOT_HEADER if kind == "snapshot" else RECALL_HEADER)
+    footer_len = len(footer or FOOTER)
     fence_cost = len(MEMORY_FENCE_OPEN) + len(MEMORY_FENCE_CLOSE) + 2
     kept = lines
     dropped = 0
@@ -95,7 +106,7 @@ def render_memory_context_bounded(
     parts = [header.format(count=len(kept))] + kept
     if dropped > 0:
         parts.append(_TRUNCATION_NOTE.format(dropped=dropped))
-    parts.append(FOOTER)
+    parts.append(footer or FOOTER)
     text = fence_memory_block("\n".join(parts))
     readout = {
         "n_items": len(kept),
@@ -154,13 +165,17 @@ async def render_recall(
     self_app: str = "",
     user_id: str = "",
     budget_chars: int | None = None,
+    header: str = "",
+    footer: str = "",
 ) -> str:
     """recall payload → 注入文本（S256 解耦：recall_context 渲染半段单源）；
-    空 payload 返回空串，readout 日志与 recall_context 同源。"""
+    空 payload 返回空串，readout 日志与 recall_context 同源。
+    header/footer 业务侧自定义文案（空=模块默认模板）。"""
     if not payload:
         return ""
     text, readout = render_memory_context_bounded(
-        payload, self_app=self_app, kind="recall", budget_chars=budget_chars)
+        payload, self_app=self_app, kind="recall", budget_chars=budget_chars,
+        header=header, footer=footer)
     if readout["n_items"]:
         logger.info(
             "memory injection readout [user=%s app=%s] items=%s chars=%s truncated=%s budget=%s",
@@ -181,19 +196,24 @@ async def recall_context(
     self_app: str = "",
     smart: bool = True,
     budget_chars: int | None = None,
+    header: str = "",
+    footer: str = "",
 ) -> str:
     """召回并渲染记忆块的一行式辅助：任何失败（不可用/异常/空结果）返回空串。
 
     空结果分型记入日志（no_scope=用户无记忆无需重试 / no_match=有记忆不匹配），
     供上游按 S47 决策行口径补业务上下文。S256 起=recall_payload+render_recall 组合
-    （签名/日志/行为三不变）。"""
+    （签名/日志/行为三不变）。header/footer 业务侧自定义文案（空=模块默认模板）。"""
     uid = str(user_id or "").strip()
     payload = await recall_payload(
         uid, content, sdk=sdk, app_name=app_name, top_k=top_k, max_chars=max_chars, smart=smart
     )
     if not payload:
         return ""
-    return await render_recall(payload, self_app=self_app, user_id=uid, budget_chars=budget_chars)
+    return await render_recall(
+        payload, self_app=self_app, user_id=uid, budget_chars=budget_chars,
+        header=header, footer=footer
+    )
 
 
 def empty_reason_of(payload: dict) -> str:

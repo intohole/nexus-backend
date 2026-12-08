@@ -218,11 +218,12 @@ class BeeMemorySDK(BaseAsyncClient):
         payload.update(kwargs)
         return await self._request("POST", "/api/memory/app/config/ensure", data=payload)
 
-    async def health_check(self) -> bool:
+    async def health_check(self, timeout: float | None = None) -> bool:
+        probe_timeout = timeout or float(os.getenv("NEXUS_BM_HEALTH_TIMEOUT_S", "") or 3.0)
         try:
             await self._resolve_base_url()
             client = await self._get_client()
-            response = await client.get("/api/health", timeout=3.0)
+            response = await client.get("/api/health", timeout=probe_timeout)
             if response.status_code == 200:
                 data = response.json()
                 return data.get("success", False) or data.get("status") == "healthy"

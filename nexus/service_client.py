@@ -14,8 +14,9 @@ from nexus.trace import outbound_headers
 
 logger = get_logger("nexus.service_client")
 
-_SERVICE_TOKEN_TTL: int = 900
-_REFRESH_MARGIN: int = 60
+_SERVICE_TOKEN_TTL: int = int(os.getenv("NEXUS_SERVICE_TOKEN_TTL_S", "") or 900)
+_REFRESH_MARGIN: int = int(os.getenv("NEXUS_SERVICE_TOKEN_REFRESH_MARGIN_S", "") or 60)
+_SERVICE_HTTP_TIMEOUT: float = float(os.getenv("NEXUS_SERVICE_HTTP_TIMEOUT_S", "") or 10.0)
 
 
 class ServiceClient:

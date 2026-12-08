@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from nexus.vision import VisionService
 
 IMAGE_MEMORY_PREFIX = "[图片记忆]"
-DEFAULT_IMAGE_MEMORY_MODEL = "deepseek-flash"
+DEFAULT_IMAGE_MEMORY_MODEL = os.getenv("NEXUS_IMAGE_MEMORY_MODEL", "") or "deepseek-flash"
 DEFAULT_IMAGE_PROMPT = (
     "请客观描述这张图片里可用于长期记忆的关键信息：人物、场景、事件、"
     "偏好、文字要点与可复用事实，不要臆测。"
