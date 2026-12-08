@@ -2,6 +2,13 @@
 
 # Changelog
 
+## [1.243.0] - 2026-12-08
+
+### r39 LLM 流式带图平权：stream_chat/stream_chat_events images 通道
+
+- **feat(llm_stream)**: `stream_chat` / `stream_chat_events` 新增 `images` 形参并转发 `convert_messages`——与 `chat` 图通道同源（末条 user 尾部、文本前图后，永不进 system 前缀）；无图调用路径逐字节不变。消费实锚=nexus-agent 直聊/降级直答多模态流式（同轮修复生产 direct chat 全量「模型调用失败」）。
+- **test**: test_llm_images_channel 新增 stream_chat 带图挂末条 user 守底；promptManager `NEXUS_LLM_SIGS` 冻结表同轮补 images（handoff/101 时序契约）。
+
 ## [1.242.1] - 2026-12-08
 
 ### S268 中间件死码普查族窗顺带刀：infra get_spider_config 死实现退役+get_spider_base_url 翻案保留

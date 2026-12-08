@@ -158,3 +158,48 @@ async def test_chat_without_images_still_uses_cache_path(captured_chat):
         temperature=0.0,
     )
     assert captured_chat["cache_calls"]  # 零回归：无图 temp<=0 仍走缓存位
+
+
+@pytest.mark.anyio
+async def test_stream_chat_with_images_attaches_to_last_user(monkeypatch):
+    """r39：stream_chat 与 chat 图通道平权——images 挂末条 user（图位置契约同源）。"""
+    import contextlib
+    from types import SimpleNamespace
+
+    import nexus.llm_stream as stream_mod
+
+    captured: dict = {}
+
+    class _Service:
+        async def _prepare_call(self, **kwargs):
+            return SimpleNamespace(model="deepseek-flash"), None, None, None
+
+    async def fake_stream_chunks(inner, messages, opts, usage_sink=None):
+        captured["messages"] = messages
+        yield "流式回答"
+
+    async def noop_async(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(stream_mod, "stream_chunks", fake_stream_chunks)
+    monkeypatch.setattr(stream_mod, "_preflight", noop_async)
+    monkeypatch.setattr(stream_mod, "_meter", noop_async)
+    monkeypatch.setattr(stream_mod, "resolve_app_name", lambda: "test")
+    monkeypatch.setattr(stream_mod, "get_request_id", lambda: "req")
+    monkeypatch.setattr(stream_mod, "credits_gateway_handled", contextlib.nullcontext)
+
+    pieces = [
+        piece
+        async for piece in stream_mod.LLMStreamMixin.stream_chat(
+            _Service(),
+            messages=[{"role": "user", "content": "修复这份代码"}],
+            system="sys",
+            images=[_URL_A, _URL_B],
+        )
+    ]
+    assert pieces == ["流式回答"]
+    last = captured["messages"][-1]
+    parts = last.content
+    assert isinstance(parts, list)
+    assert isinstance(parts[0], ContentPartText) and parts[0].text == "修复这份代码"
+    assert [p.image_url.url for p in parts[1:]] == [_URL_A, _URL_B]

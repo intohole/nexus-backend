@@ -31,6 +31,7 @@ class LLMStreamMixin:
         reasoning_effort: Optional[str] = None,
         feature: str = "",
         usage_sink: Optional[dict] = None,
+        images: Optional[list[str]] = None,
     ) -> AsyncGenerator[str, None]:
         opts, _temp, _eff_max, budget_mode = await self._prepare_call(
             temperature=temperature, max_tokens=max_tokens, task_type=task_type,
@@ -39,7 +40,7 @@ class LLMStreamMixin:
             reasoning_effort=reasoning_effort,
         )
         system, _ = apply_output_discipline(system, "", False, False, budget_mode)
-        ironman_messages = convert_messages(messages, system)
+        ironman_messages = convert_messages(messages, system, images)
         from ironman import chat_stream as _chat_stream
         request_id: str = get_request_id() or "-"
         app_name: str = resolve_app_name()
@@ -101,6 +102,7 @@ class LLMStreamEventsMixin:
         thinking_budget: Optional[int] = None,
         reasoning_effort: Optional[str] = None,
         feature: str = "",
+        images: Optional[list[str]] = None,
     ) -> AsyncGenerator[StreamEvent, None]:
         """stream_chat 的事件孪生（additive，存量 stream_chat 零改动）：文本走 delta
         事件，结束后按 usage_sink 读数产出 usage 事件（缓存 token 业务侧回填出口）。"""
@@ -119,6 +121,7 @@ class LLMStreamEventsMixin:
             reasoning_effort=reasoning_effort,
             feature=feature,
             usage_sink=usage_read,
+            images=images,
         ):
             yield StreamEvent(kind="delta", text=chunk)
         if usage_read:
