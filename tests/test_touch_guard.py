@@ -90,6 +90,39 @@ def test_sunset_only_for_same_content():
     assert d.action is TouchAction.SUNSET
 
 
+def test_sunset_preempts_content_change_with_activity_evidence():
+    d = decide_touch(
+        new_fingerprint="f2",
+        last_fingerprint="f1",
+        last_sent_at=NOW - timedelta(days=8),
+        user_last_active_at=NOW - timedelta(days=45),
+        now=NOW,
+    )
+    assert d.action is TouchAction.SUNSET and not d.allowed
+
+
+def test_content_change_still_reaches_recently_active_users():
+    d = decide_touch(
+        new_fingerprint="f2",
+        last_fingerprint="f1",
+        last_sent_at=NOW - timedelta(days=40),
+        user_last_active_at=NOW - timedelta(days=2),
+        now=NOW,
+    )
+    assert d.action is TouchAction.SEND and d.reason == "content_changed" and d.allowed
+
+
+def test_sunset_with_activity_evidence_ignores_recent_sends():
+    d = decide_touch(
+        new_fingerprint="f3",
+        last_fingerprint="f2",
+        last_sent_at=NOW - timedelta(hours=1),
+        user_last_active_at=NOW - timedelta(days=45),
+        now=NOW,
+    )
+    assert d.action is TouchAction.SUNSET and not d.allowed
+
+
 def test_min_interval_blocks_even_new_content():
     d = decide_touch(
         new_fingerprint="f2",

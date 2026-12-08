@@ -16,7 +16,8 @@ suki r9 增量判据+revive 续航 / geniusStudent r15 内容指纹聚合 / gold
   缺口实证：REVIVE 每次重发前移 sunset 锚点（last_sent），纯靠锚点判断同一
   内容身份可无限复活（aiPet r16 本地封顶补刀上移，#736/#739 周期放水同构）
 - 同内容且 max(last_sent, user_last_active) 距今满 sunset_days -> SUNSET
-  （用户长期未回流且无新话，诚实退场；内容变了则不受落日限制，有新话照发）
+  （用户长期未回流且无新话，诚实退场；无活动证据时内容变了不受落日限制，
+  有新话照发）
 - 存在历史触达但无指纹（历史行平滑切进守卫）-> 视为首次放行一条
 
 未读退避（unread_streak + backoff_schedule，1.106.0）：
@@ -85,9 +86,13 @@ def decide_touch(
 ) -> TouchDecision:
     """触达决策。now 由调用方传入（纯函数，不读墙钟）。
 
-    user_last_active_at：用户最近一次真实写行为时间，仅参与 sunset 锚点——
-    触达后用户回流过则落日计时顺延（活跃用户不会被落日）；同内容仍静默
-    （回流但内容无增量 ≠ 重发同句的理由）。
+    user_last_active_at：用户最近一次真实写行为时间，触达发生 ≠ 回流——
+    有此证据时落日先行审锚定纯活动时间（无回流满 sunset_days 后新内容不再
+    重开触达线；变体/周期选品每月换指纹会把「同内容落日」永久饿死，
+    codeBlock r29 生产实锚 zanghl 70 天无回流仍被月月 revive）；活跃用户
+    锚点近不落日，同内容仍静默（回流但内容无增量 ≠ 重发同句的理由）。
+    证据缺失（None）时落日只走同内容路径（宁宽勿冤，与 unread_streak 同款
+    证据纪律）。
 
     unread_streak：连续未读次数（上次已读/首次=0；read-status 证据缺失时
     调用方不计数，宁宽勿冤）。backoff_schedule：未读退避间隔档位表，第 N 次
@@ -109,6 +114,8 @@ def decide_touch(
     if min_interval and now - last_sent_at < max(min_interval, backoff):
         reason = "within_min_interval" + (f"_unread_backoff_{unread_streak}" if backoff else "")
         return TouchDecision(TouchAction.SILENCE_TOO_SOON, reason)
+    if user_last_active_at is not None and now - user_last_active_at > timedelta(days=sunset_days):
+        return TouchDecision(TouchAction.SUNSET, f"no_response_over_{sunset_days}d")
     if last_fingerprint and new_fingerprint != last_fingerprint:
         return TouchDecision(TouchAction.SEND, "content_changed")
     if not last_fingerprint:
