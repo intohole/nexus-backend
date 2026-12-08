@@ -29,14 +29,21 @@ _GATEWAY_KEY_MAP: dict[str, str] = {
 
 
 def _resolve_env_refs(parsed: dict[str, object]) -> dict[str, object]:
-    """配置值中 ${VAR} 全形式引用按环境白名单前缀解析，未命中置空。"""
+    """配置值中 ${VAR} 全形式引用按环境白名单前缀解析；未命中保留原串并告警。
+
+    r306 前未命中静默置空串——base_url 类键会变成「服务照起但连空地址」的
+    隐性断链；保留 ${VAR} 原串使错误显性（URL 形字段请求即报 invalid URL）。
+    """
     for k, v in parsed.items():
         if isinstance(v, str) and v.startswith("${") and v.endswith("}"):
             env_var = v[2:-1]
             if not any(env_var.startswith(p) for p in _ALLOWED_ENV_PREFIXES):
                 continue
             env_val = os.environ.get(env_var)
-            parsed[k] = env_val if env_val else ""
+            if env_val:
+                parsed[k] = env_val
+            else:
+                _logger.warning("env ref ${%s} not set, keep placeholder (key=%s)", env_var, k)
     return parsed
 
 

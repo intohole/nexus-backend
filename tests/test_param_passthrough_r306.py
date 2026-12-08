@@ -234,3 +234,29 @@ class TestPromptCacheGate:
         """R6 连锁锚：默认温 0.7 > 0，确定性缓存门 temp<=0 不开。"""
         import nexus.llm_budget as m
         assert m.DEFAULT_TEMPERATURE > 0.0
+
+
+class TestResolveEnvRefs:
+    """R3(c)：占位符未命中保留原串+告警，不再静默置空串。"""
+
+    def test_hit_expands(self, monkeypatch):
+        from nexus.lion_sdk.client import _resolve_env_refs
+
+        monkeypatch.setenv("PM_GATEWAY_URL", "http://gw:8400/api/gateway/v1")
+        out = _resolve_env_refs({"base_url": "${PM_GATEWAY_URL}", "other": "x"})
+        assert out["base_url"] == "http://gw:8400/api/gateway/v1"
+        assert out["other"] == "x"
+
+    def test_miss_keeps_placeholder_not_empty(self, monkeypatch):
+        from nexus.lion_sdk.client import _resolve_env_refs
+
+        monkeypatch.delenv("PM_GATEWAY_URL", raising=False)
+        out = _resolve_env_refs({"base_url": "${PM_GATEWAY_URL}"})
+        assert out["base_url"] == "${PM_GATEWAY_URL}"
+
+    def test_non_whitelisted_prefix_untouched(self, monkeypatch):
+        from nexus.lion_sdk.client import _resolve_env_refs
+
+        monkeypatch.setenv("EVIL_KEY", "pwn")
+        out = _resolve_env_refs({"base_url": "${EVIL_KEY}"})
+        assert out["base_url"] == "${EVIL_KEY}"
