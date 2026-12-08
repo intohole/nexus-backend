@@ -51,6 +51,13 @@ DEFAULT_MAX_RESOURCE_CHARS = 24000
 Scanner = Callable[[Path], dict]
 
 
+def _cap_text(text: str, max_chars: int, label: str) -> str:
+    if len(text) <= max_chars:
+        return text
+    note = f"\n…[{label}已截断，原{len(text)}字符]"
+    return text[: max(0, max_chars - len(note))] + note
+
+
 def _face_tokens(text: str) -> set[str]:
     """selection 面词面令牌：英文/数字连字符词 + CJK 字符 bigram（零依赖薄形态）。"""
     lowered = text.lower()
@@ -206,7 +213,7 @@ class SkillRegistry:
                 continue
             body = text[m.end():].strip()
             if len(body) > self._max_body:
-                body = body[: self._max_body]
+                body = _cap_text(body, self._max_body, "正文")
                 findings.append(f"V8 正文超 {self._max_body} 字符守卫，已截断")
             self._skills[name] = SkillEntry(
                 name=name,
@@ -297,7 +304,7 @@ class SkillRegistry:
         if candidate.suffix.lower() not in TEXT_SUFFIX:
             raise ValueError("非文本资源不在本原语读取契约内")
         text = candidate.read_text(encoding="utf-8", errors="replace")
-        return text[: self._max_res]
+        return _cap_text(text, self._max_res, "资源")
 
 
 def render_skills_block(entries: Sequence[SkillEntry]) -> str:

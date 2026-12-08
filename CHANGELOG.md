@@ -2,6 +2,15 @@
 
 # Changelog
 
+## [1.244.0] - 2026-12-08
+
+### 独立债清偿：历史压缩 floor 保最新轮 + 技能正文/资源截断模型可见
+
+- **fix(llm_optimizer)**: `compact_history` floor 语义改锚——最新轮组仍超预算时不再返回 `[]`（全弃历史），改为保留最新轮并按消息均衡截断，内容中带 `…[已省略中间N字]…` 可见标记；首条恒 user、token 门收敛守底。
+- **fix(skills)**: `SkillRegistry` 正文 24K 硬帽与 `read_resource` 资源 24K 硬帽截断时在正文/资源末尾追加 `…[正文/资源已截断，原N字符]` 标记（长度仍守帽），不再只有 spec_findings/日志可见。
+- **chore(deps)**: 钉版 ironman-llm==0.57.0（滑窗压缩 tombstone 发版）。
+- **test**: `test_r149_prefix_stable_history` floor 用例改新语义 + `test_skills` 双帽标记守底。
+
 ## [1.243.0] - 2026-12-08
 
 ### r39 LLM 流式带图平权：stream_chat/stream_chat_events images 通道

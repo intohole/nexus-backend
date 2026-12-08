@@ -5,7 +5,7 @@ max_turns×2/max_tokens 重拟合，相邻请求历史头部必然漂移=DeepSee
 从 token 0 全 miss。新语义（llms.txt 缓存规则④）：追加式保留至超限，超限
 （轮数或 token 任一门）最老侧砍半成簇，miss 只发生在砍半事件之间。
 判定注册（R2/R4）：预算内（≤2×max_turns 且 ≤max_tokens）新旧恒等；floor=
-单轮组仍超预算返回 []（对齐旧语义）；开头孤儿 assistant 行丢弃，首条恒 user。
+最新轮仍超预算时保留最新轮并带截断标记（不再全弃）；开头孤儿 assistant 行丢弃，首条恒 user。
 """
 from __future__ import annotations
 
@@ -77,10 +77,14 @@ def test_over_limit_respects_turn_cap_and_token_budget():
     assert kept[-1]["content"].startswith("回答19"), "必须保留最新轮"
 
 
-def test_floor_single_oversized_turn_returns_empty():
-    """floor：单轮组仍超预算 → 返回 []（对齐旧语义：最新一条放不下=历史全弃）。"""
+def test_floor_single_oversized_turn_keeps_latest_with_marker():
+    """floor：最新轮组仍超预算 → 保留最新轮并带明确截断标记（不再全弃历史）。"""
     history = [{"role": "user", "content": "超" * 500}, {"role": "assistant", "content": "答" * 500}]
-    assert compact_history(history, max_turns=6, max_tokens=100) == []
+    kept = compact_history(history, max_turns=6, max_tokens=100)
+    assert kept, "最新轮超预算不得整段丢弃"
+    assert kept[0]["role"] == "user"
+    assert any("已省略中间" in str(row.get("content", "")) for row in kept), "截断必须带模型可见标记"
+    assert estimate_tokens("".join(str(r["content"]) for r in kept)) <= 100
 
 
 def test_orphan_assistant_head_dropped_first_row_is_user():
