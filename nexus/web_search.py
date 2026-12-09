@@ -3,10 +3,12 @@
 r312 搜索供给栈扁平化重建：原委托链（ironman WebSearchTool→moutain suluseek→
 nexus.web_search_providers 多引擎适配，r304 已删）收敛为单跳 httpx 调用网关
 POST /web_search——网关侧持有 provider 编排（moutain 语料优先/豆包免费额度/
-DeepSeek/智谱兜底+缓存+配额+熔断），本门面只做契约保持与凭证收口。
+DeepSeek/智谱链尾兜底+缓存+配额+熔断），本门面只做契约保持与凭证收口。
+r313 增 content_size 全文开关透传与 score/authority 质量信号可选字段。
 
-消费契约（九仓 guard 形态）：get_web_search_service().search(query, count, recency)
-失败返回 []；search_with_context 编号列表+来源行；SpiderSearch*/包根三名导出。
+消费契约（九仓 guard 形态）：get_web_search_service().search(query, count, recency,
+content_size) 失败返回 []；search_with_context 编号列表+来源行；SpiderSearch*/
+包根三名导出。
 """
 from __future__ import annotations
 
@@ -59,6 +61,7 @@ class WebSearchService:
         query: str,
         count: int = 5,
         recency: Optional[str] = None,
+        content_size: Optional[str] = None,
     ) -> list[dict[str, Any]]:
         if not query or not query.strip():
             return []
@@ -72,6 +75,10 @@ class WebSearchService:
         }
         if recency:
             body["search_recency_filter"] = _RECENCY_FALLBACK.get(recency, recency)
+        # r313：全文开关透传（medium 摘要/high 正文，缺省不发=网关默认 medium，
+        # 行为不变）；high 时 deepseek need_content=true 付全文价、volc NeedContent
+        if content_size in ("medium", "high"):
+            body["content_size"] = content_size
         try:
             async with httpx.AsyncClient(timeout=_GATEWAY_SEARCH_TIMEOUT) as client:
                 resp = await client.post(
@@ -97,8 +104,9 @@ class WebSearchService:
         count: int = 5,
         recency: Optional[str] = None,
         max_chars: Optional[int] = None,
+        content_size: Optional[str] = None,
     ) -> str:
-        results = await self.search(query, count, recency=recency)
+        results = await self.search(query, count, recency=recency, content_size=content_size)
         if not results:
             return ""
         parts: list[str] = []
@@ -110,8 +118,11 @@ class WebSearchService:
             media = str(r.get("media", ""))
             link = str(r.get("link", ""))
             if title and content:
+                # r313：权威度标注（deepseek authority ≥3 极权威），缺省不标
+                authority = r.get("authority")
+                badge = f"[权威度{authority}]" if isinstance(authority, (int, float)) and authority >= 3 else ""
                 source = f" ({media})" if media else ""
-                parts.append(f"{i}. {title}{source}\n   {content}")
+                parts.append(f"{i}. {title}{source}{badge}\n   {content}")
                 if link:
                     parts.append(f"   来源: {link}")
         return "\n".join(parts)
@@ -131,7 +142,11 @@ def get_web_search_service() -> WebSearchService:
 
 
 class SpiderSearchResult:
-    """单条搜索结果，统一业务侧搜索结果包装。"""
+    """单条搜索结果，统一业务侧搜索结果包装。
+
+    r313 增可选质量字段：score（deepseek rerank_score 0-3）/authority（0-4，
+    ≥3 极权威）——上游缺失时不设属性（None≠0 语义），消费方 hasattr/is not None 判断。
+    """
 
     def __init__(self, data: dict[str, Any]) -> None:
         self.title = data.get("title", "")
@@ -140,6 +155,10 @@ class SpiderSearchResult:
         self.media = data.get("media", "")
         self.refer = data.get("refer", "")
         self.publish_date = data.get("publish_date", "")
+        if data.get("score") is not None:
+            self.score = data["score"]
+        if data.get("authority") is not None:
+            self.authority = data["authority"]
 
 
 class SpiderSearchResponse:

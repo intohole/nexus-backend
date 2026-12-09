@@ -175,3 +175,74 @@ async def test_credentials_singleflight(monkeypatch):
     results = await asyncio.gather(*[svc._ensure_credentials() for _ in range(4)])
     assert resolved["n"] == 1
     assert all(c == ("http://pm:8400/api/gateway/v1", "gw-k") for c in results)
+
+
+# ---------- r313：content_size 全文开关透传 + score/authority 质量信号可选字段 ----------
+
+def test_search_forwards_content_size_high():
+    """content_size=high 进 body，缺省不进（行为不变）。"""
+    captured = {}
+
+    async def fake_post(self, url, **kwargs):
+        captured["url"] = url
+        captured["body"] = kwargs.get("json")
+        return _FakeResp()
+
+    async def run(content_size):
+        with patch.object(WebSearchService, "_ensure_credentials",
+                          new=AsyncCreds()), \
+             patch("nexus.web_search.httpx.AsyncClient.post", new=fake_post):
+            svc = get_web_search_service()
+            return await svc.search("q", count=3, content_size=content_size)
+
+    asyncio.run(run("high"))
+    assert captured["body"]["content_size"] == "high"
+    WebSearchService._credentials = None
+    asyncio.run(run(None))
+    assert "content_size" not in captured["body"]
+    WebSearchService._credentials = None
+
+
+def test_search_with_context_authority_badge_and_spider_score_fields():
+    """authority≥3 渲染权威度标注；SpiderSearchResult 可选字段缺省不设属性。"""
+    payload = {"search_result": [
+        {"title": "权威来源", "content": "正文", "link": "https://a/1", "media": "新华社",
+         "authority": 3, "score": 2.5, "refer": "", "icon": "", "publish_date": None},
+        {"title": "普通来源", "content": "正文", "link": "https://b/2", "media": "博客",
+         "refer": "", "icon": "", "publish_date": None},
+    ], "search_intent": [], "id": "r"}
+
+    async def fake_post(self, url, **kwargs):
+        return _FakeResp(payload=payload)
+
+    async def run():
+        with patch.object(WebSearchService, "_ensure_credentials",
+                          new=AsyncCreds()), \
+             patch("nexus.web_search.httpx.AsyncClient.post", new=fake_post):
+            svc = get_web_search_service()
+            ctx = await svc.search_with_context("q", count=5)
+            results = await svc.search("q", count=5)
+        return ctx, results
+
+    ctx, results = asyncio.run(run())
+    WebSearchService._credentials = None
+    assert "[权威度3]" in ctx
+    assert "普通来源[权威度" not in ctx
+    assert results[0]["score"] == 2.5
+    assert "score" not in results[1]
+
+    wrapped = SpiderSearchResult(results[0])
+    assert wrapped.score == 2.5
+    assert wrapped.authority == 3
+    plain = SpiderSearchResult(results[1])
+    assert not hasattr(plain, "score")
+    assert not hasattr(plain, "authority")
+
+
+class AsyncCreds:
+    """_ensure_credentials 桩：异步返回固定凭证。"""
+
+    def __call__(self, *args, **kwargs):
+        async def _inner():
+            return ("http://gw.test/api/gateway/v1", "gw-test-key")
+        return _inner()
