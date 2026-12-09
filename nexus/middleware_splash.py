@@ -1,7 +1,7 @@
 """启动页中间件：SSR 页面首屏加载态注入。"""
 from __future__ import annotations
 
-from typing import Awaitable, Callable
+from typing import Awaitable, Callable, Optional, Sequence
 
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -62,15 +62,22 @@ class LoadingSplashMiddleware(BaseHTTPMiddleware):
         app,
         app_name: str = "应用",
         enabled: bool = True,
+        exempt_paths: Optional[Sequence[str]] = None,
     ) -> None:
         super().__init__(app)
         self._splash: str = build_splash(app_name) if enabled else ""
+        self._exempt_paths: tuple[str, ...] = tuple(exempt_paths or ())
 
     async def dispatch(
         self,
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
+        if self._exempt_paths and any(
+            request.url.path == p or request.url.path.startswith(p)
+            for p in self._exempt_paths
+        ):
+            return await call_next(request)
         response: Response = await call_next(request)
         if not self._splash:
             return response

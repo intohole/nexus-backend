@@ -2,6 +2,16 @@
 
 # Changelog
 
+## [1.248.0] - 2026-12-09
+
+### r311 stack 组件参数通道+注册表化+splash 豁免缝
+
+- **feat(setup)**: `setup_middleware` stack 条目支持 `(name, params)` 带组件参数形态（params 展开进组件构造，如 `("rate_limit", {"limit_response": fn})`——组件自身支持的 kwargs 全部可传）；`_mount_component` 13 分支 elif 链改 `{name: factory}` 注册表。
+- **feat(setup)**: 新公开原语 `register_stack_component(name, factory)`+`MountContext`+`mount_component`/`register_builtin_factories`/`ComponentFactory`（nexus.stack_registry 机制模块）——业务自定义组件可插进 stack 序（内置名禁覆写，重复注册 fail-fast）。
+- **feat(splash)**: `LoadingSplashMiddleware` 加 `exempt_paths` 参数（精确+前缀双匹配），SSR 面豁免不再需要业务子类。
+- **test**: stack 逐字节等价守底+参数通道+注册缝守底。
+- **注记**: 本段同时收纳工作树并行 WIP 的公开面（搜索面重建窗 11 名，归属其线随其收口回写）：nexus:SpiderSearchResponse/nexus:SpiderSearchResult/nexus:get_web_search_service/nexus.web_search:WebSearchService/nexus.browser:BrowserHubClient/nexus.browser:BrowserHubError/nexus.browser:aria/nexus.browser:extract/nexus.browser:get_browser_client/nexus.browser:get_browserhub_base_url/nexus.browser:snapshot。
+
 ## [1.247.0] - 2026-12-09
 
 ### r308 写死参数透传批（nexus 侧）+ 钉版随升

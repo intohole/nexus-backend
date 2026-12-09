@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator, Callable, Optional
+from typing import AsyncGenerator, Callable, Optional, Sequence
 
 from fastapi import FastAPI
 
@@ -29,11 +29,19 @@ from nexus.middleware import (
 )
 from nexus.middleware_base import SecurityHeadersMiddleware
 from nexus.rate_limit import RateLimitMiddleware
+from nexus.stack_registry import (
+    MountContext,
+    ComponentFactory,
+    mount_component,
+    register_builtin_factories,
+    register_stack_component,
+)
 from nexus.static_files import setup_static_files
 from nexus.utils import HealthRegistry
 
 __all__ = [
-    "AppLifecycle", "create_app", "setup_middleware",
+    "AppLifecycle", "create_app", "setup_middleware", "MountContext",
+    "register_stack_component",
     "require_service_token", "register_internal_endpoints",
     "setup_health_check", "setup_static_files",
 ]
@@ -65,47 +73,94 @@ def _warn_flags_shadowed_by_stack(**flags: object) -> None:
         )
 
 
-def _mount_component(app: FastAPI, name: str, cfg: NexusConfig, cors_origins, no_cache_prefix: str) -> None:
-    """装配单个 stack 组件；exception_handlers 为处理器注册，与栈位无关。"""
-    if name == "cors":
-        setup_cors(app, cfg, origins=cors_origins)
-    elif name == "request_id":
-        app.add_middleware(RequestIdMiddleware)
-    elif name == "logging":
-        app.add_middleware(LoggingMiddleware)
-    elif name == "rate_limit":
-        app.add_middleware(RateLimitMiddleware, config=cfg)
-    elif name == "error_handler":
-        app.add_middleware(ErrorHandlerMiddleware)
-    elif name == "no_cache":
-        app.add_middleware(StaticAssetsCacheMiddleware, path_prefix=no_cache_prefix)
-    elif name == "security_headers":
-        app.add_middleware(SecurityHeadersMiddleware)
-    elif name == "not_found_check":
-        app.add_middleware(NotFoundCheckMiddleware)
-    elif name == "loading_splash":
-        app.add_middleware(LoadingSplashMiddleware, app_name=cfg.app_name)
-    elif name == "audit":
-        from nexus.audit_middleware import AuditMiddleware
-        app.add_middleware(AuditMiddleware, config=cfg)
-    elif name == "service_auth":
-        from nexus.middleware_auth import ServiceAuthMiddleware
-        app.add_middleware(ServiceAuthMiddleware)
-    elif name == "metrics":
-        try:
-            from nexus.middleware_metrics import RequestMetricsMiddleware
-            app.add_middleware(RequestMetricsMiddleware)
-        except ImportError:
-            global METRICS_DEGRADED
-            METRICS_DEGRADED = True
-            get_logger("nexus.setup").warning(
-                "nexus.middleware_metrics 缺失，指标中间件降级跳过（readiness metrics_degraded=false 显影）"
-            )
-    elif name == "exception_handlers":
-        from nexus.middleware_exception import setup_exception_handlers
-        setup_exception_handlers(app)
-    else:
-        raise ValueError(f"unknown middleware stack component: {name!r}")
+def _mount_cors(app: FastAPI, ctx: MountContext) -> None:
+    setup_cors(app, ctx.cfg, origins=ctx.cors_origins)
+
+
+def _mount_request_id(app: FastAPI, ctx: MountContext) -> None:
+    app.add_middleware(RequestIdMiddleware, **ctx.params)
+
+
+def _mount_logging(app: FastAPI, ctx: MountContext) -> None:
+    app.add_middleware(LoggingMiddleware, **ctx.params)
+
+
+def _mount_rate_limit(app: FastAPI, ctx: MountContext) -> None:
+    params = dict(ctx.params)
+    config = params.pop("config", ctx.cfg)
+    app.add_middleware(RateLimitMiddleware, config=config, **params)
+
+
+def _mount_error_handler(app: FastAPI, ctx: MountContext) -> None:
+    app.add_middleware(ErrorHandlerMiddleware, **ctx.params)
+
+
+def _mount_no_cache(app: FastAPI, ctx: MountContext) -> None:
+    params = dict(ctx.params)
+    path_prefix = params.pop("path_prefix", ctx.no_cache_prefix)
+    app.add_middleware(StaticAssetsCacheMiddleware, path_prefix=path_prefix, **params)
+
+
+def _mount_security_headers(app: FastAPI, ctx: MountContext) -> None:
+    app.add_middleware(SecurityHeadersMiddleware, **ctx.params)
+
+
+def _mount_not_found_check(app: FastAPI, ctx: MountContext) -> None:
+    app.add_middleware(NotFoundCheckMiddleware, **ctx.params)
+
+
+def _mount_loading_splash(app: FastAPI, ctx: MountContext) -> None:
+    params = dict(ctx.params)
+    app_name = params.pop("app_name", ctx.cfg.app_name)
+    app.add_middleware(LoadingSplashMiddleware, app_name=app_name, **params)
+
+
+def _mount_audit(app: FastAPI, ctx: MountContext) -> None:
+    from nexus.audit_middleware import AuditMiddleware
+    params = dict(ctx.params)
+    config = params.pop("config", ctx.cfg)
+    app.add_middleware(AuditMiddleware, config=config, **params)
+
+
+def _mount_service_auth(app: FastAPI, ctx: MountContext) -> None:
+    from nexus.middleware_auth import ServiceAuthMiddleware
+    app.add_middleware(ServiceAuthMiddleware, **ctx.params)
+
+
+def _mount_metrics(app: FastAPI, ctx: MountContext) -> None:
+    try:
+        from nexus.middleware_metrics import RequestMetricsMiddleware
+        app.add_middleware(RequestMetricsMiddleware, **ctx.params)
+    except ImportError:
+        global METRICS_DEGRADED
+        METRICS_DEGRADED = True
+        get_logger("nexus.setup").warning(
+            "nexus.middleware_metrics 缺失，指标中间件降级跳过（readiness metrics_degraded=false 显影）"
+        )
+
+
+def _mount_exception_handlers(app: FastAPI, ctx: MountContext) -> None:
+    from nexus.middleware_exception import setup_exception_handlers
+    setup_exception_handlers(app)
+
+
+_BUILTIN_FACTORIES: dict[str, ComponentFactory] = {
+    "cors": _mount_cors,
+    "request_id": _mount_request_id,
+    "logging": _mount_logging,
+    "rate_limit": _mount_rate_limit,
+    "error_handler": _mount_error_handler,
+    "no_cache": _mount_no_cache,
+    "security_headers": _mount_security_headers,
+    "not_found_check": _mount_not_found_check,
+    "loading_splash": _mount_loading_splash,
+    "audit": _mount_audit,
+    "service_auth": _mount_service_auth,
+    "metrics": _mount_metrics,
+    "exception_handlers": _mount_exception_handlers,
+}
+
+register_builtin_factories(_BUILTIN_FACTORIES)
 
 
 class AppLifecycle:
@@ -229,7 +284,7 @@ def setup_middleware(
     app: FastAPI,
     config: Optional[NexusConfig] = None,
     *,
-    stack: Optional[list[str]] = None,
+    stack: Optional[Sequence[str | tuple[str, dict[str, object]]]] = None,
     enable_cors: bool = True,
     cors_origins: Optional[list[str]] = None,
     enable_rate_limit: bool = True,
@@ -251,8 +306,10 @@ def setup_middleware(
 
     两种用法二选一：
     - stack=[...]：显式声明栈面组件，外→内顺序（跨仓克隆族直替面，运行栈逐字节
-      等价仓内手搓面）；组件全集见 _mount_component，exception_handlers 为处理器
-      注册与栈位无关。
+      等价仓内手搓面）；条目支持 str 或 (name, params) 带组件参数形态（params
+      展开进组件构造，如 ("rate_limit", {"limit_response": fn})）；组件全集见
+      组件注册表（nexus.stack_registry），自定义组件经 register_stack_component 注册；
+      exception_handlers 为处理器注册与栈位无关。
     - 缺省 flags 路径：canonical 默认栈（enable_* 开关；Logging 先加、RequestId
       后加=r222 判据「外层先设 id」）。
     """
@@ -273,8 +330,12 @@ def setup_middleware(
             enable_metrics=enable_metrics,
             enable_exception_handlers=enable_exception_handlers,
         )
-        for name in reversed(list(stack)):
-            _mount_component(app, name, cfg, cors_origins, no_cache_prefix)
+        for item in reversed(list(stack)):
+            if isinstance(item, str):
+                name, params = item, {}
+            else:
+                name, params = item
+            mount_component(app, name, cfg, cors_origins, no_cache_prefix, params)
         return
 
     components: list[str] = []
@@ -309,4 +370,4 @@ def setup_middleware(
         components.append("exception_handlers")
 
     for name in components:
-        _mount_component(app, name, cfg, cors_origins, no_cache_prefix)
+        mount_component(app, name, cfg, cors_origins, no_cache_prefix)
