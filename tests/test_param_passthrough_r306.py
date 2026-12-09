@@ -48,16 +48,11 @@ class TestDefaultTemperature:
         )
         assert out == "0.7"
 
-    def test_single_source_three_consumers(self):
-        """三消费面同源：llm_core 兜底/llm_budget 档位兜底/resilient_ask 签名默认。"""
-        import inspect
-
+    def test_single_source_llm_core_consumer(self):
+        """消费面同源：llm_core 兜底/llm_budget 档位兜底（r311 resilient_ask 退役后两面）。"""
         import nexus.llm_budget as m
         import nexus.llm_core
-        import nexus.resilient_llm
         assert nexus.llm_core.DEFAULT_TEMPERATURE is m.DEFAULT_TEMPERATURE
-        sig = inspect.signature(nexus.resilient_llm.resilient_ask)
-        assert sig.parameters["temperature"].default is m.DEFAULT_TEMPERATURE
 
 
 class TestCircuitConfigFromEnv:
@@ -87,13 +82,10 @@ class TestCircuitConfigFromEnv:
         assert cfg.half_open_max_calls == 4
 
     def test_production_facing_defaults_pinned(self):
-        """生产面默认钉死：provider 族 30/3、alias 族 60/2（R2 分键不收敛）。"""
+        """生产面默认钉死：provider 族 30/3（r311 resilient alias 族随退役移除）。"""
         import nexus.circuit_breaker as cb
-        import nexus.resilient_llm as rl
         assert cb._LLM_CONFIG.recovery_timeout == 30.0
         assert cb._LLM_CONFIG.half_open_max_calls == 3
-        assert rl._CB_CONFIG.recovery_timeout == 60.0
-        assert rl._CB_CONFIG.half_open_max_calls == 2
 
 
 class TestLionCacheTTL:
