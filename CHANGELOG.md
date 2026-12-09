@@ -2,6 +2,15 @@
 
 # Changelog
 
+## [1.250.0] - 2026-12-09
+
+### r313 websearch 门面深化——content_size 全文开关+score/authority 质量信号契约
+
+- **feat(web_search)**: `WebSearchService.search()/search_with_context()` 增 `content_size` 可选参（medium 摘要/high 正文，缺省不发=网关默认 medium 行为不变）；high 时网关侧 deepseek `need_content=true` 付全文价回全文（网关同窗修复 :305 全文丢弃）、volc `NeedContent=true`。
+- **feat(web_search)**: `search_with_context()` 渲染 authority≥3 权威度标注（`[权威度3]` 徽标，deepseek authority 0-4 分级 ≥3 极权威）。
+- **feat(web_search)**: `SpiderSearchResult` 增可选 `score`（rerank_score 0-3）/`authority`（0-4）属性——上游缺失不设属性（None≠0 语义，消费方 hasattr/is not None 判断），旧消费方零破坏。
+- **test**: 门面守底 +2（content_size 进/缺省不进 body 双态断言+authority 徽标渲染+Spider 包装可选字段），r312 守底 9+新 2=11 绿。
+
 ## [1.249.0] - 2026-12-09
 
 ### r312 搜索供给栈扁平化——web_search/browser 双薄门面重建（S269 搜索面重建决策卡触发兑现）
