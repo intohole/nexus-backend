@@ -10,6 +10,7 @@
 - **feat(web_search)**: `search_with_context()` 渲染 authority≥3 权威度标注（`[权威度3]` 徽标，deepseek authority 0-4 分级 ≥3 极权威）。
 - **feat(web_search)**: `SpiderSearchResult` 增可选 `score`（rerank_score 0-3）/`authority`（0-4）属性——上游缺失不设属性（None≠0 语义，消费方 hasattr/is not None 判断），旧消费方零破坏。
 - **test**: 门面守底 +2（content_size 进/缺省不进 body 双态断言+authority 徽标渲染+Spider 包装可选字段），r312 守底 9+新 2=11 绿。
+- **feat(llm_policy)［r311 兑现登记·同窗并行在途］**: 包根 +3（`LLMCallPolicy`/`llm_guard`/`guarded_stream`，nexus.llm_policy 组合编排原语，litellm Router 对表后零重造守卫语义；tutorCrew/geniusStudent 双仓试点在产）；−3 退役（`resilient_ask`/`resilient_extract`/`resilient_stream`，nexus/resilient_llm.py 删除，gate+rg 双证零业务消费，s155 审计器 wired 基线 6→4 跟迁）。
 
 ## [1.249.0] - 2026-12-09
 
@@ -18,7 +19,8 @@
 - **feat(web_search)**: 重建 `nexus/web_search.py` 薄门面（r304 曾整模块退役，九仓消费悬空降级）——原 136+280 行委托链（ironman WebSearchTool→moutain suluseek→多引擎适配）收敛为单跳 httpx 直连 promptManager 网关 POST /web_search（网关侧持有 provider 编排：moutain 语料优先/豆包免费额度/DeepSeek/智谱兜底+缓存+配额+熔断）。契约保真：`WebSearchService.search/search_with_context/close`、`get_web_search_service` 单例、`SpiderSearchResult/SpiderSearchResponse`、`VALID_RECENCY_FILTERS`；recency 七值→四值降级（threeYears/fiveYears→oneYear，防静默丢时间过滤）；凭证收口 `get_promptmanager_config`（lion infra 注册表+PM_GATEWAY_API_KEY env 兜底）+并发首查单飞锁。
 - **feat(browser)**: 重建 `nexus/browser.py` 薄门面（同窗 r304 退役，xunji evidence_shot 静默失效）——snapshot/aria/extract 三活端点（matrix/pdf 已随 browserhub r306 退役不再重建），寻址 discovery 注册表+UC service token，BrowserHubError 429 结构化退避面同构 r249 壳。
 - **feat(exports)**: 包根 `_REEXPORTS` 恢复 3 名（SpiderSearchResponse/SpiderSearchResult/get_web_search_service→nexus.web_search），金集同步 +3；九仓（LifeCompass×3/resumeAI/WisePath/oneNote/goldenStock×3/goldenFish）+清单外三仓（tutorCrew/verseCraft/xunji）import 复原即真链复活，业务仓零改动零配置（凭证原语内单源）。
-- **feat(surface)**: 模块公开面 +10 登记——nexus.browser（BrowserHubClient/get_browser_client/get_browserhub_base_url）+nexus.web_search（WebSearchService/VALID_RECENCY_FILTERS）+包根 3 名；llm_policy 4 名归属其后续轮登记（并行在途非本窗产物）。
+- **feat(surface)**: 模块公开面 +10 登记——nexus.browser（BrowserHubClient/get_browser_client/get_browserhub_base_url）+nexus.web_search（WebSearchService/VALID_RECENCY_FILTERS）+包根 3 名；llm_policy 4 名（LLMCallPolicy/llm_guard/guarded_stream/nexus.llm_policy 模块面）由 r311 同日兑现登记（见下）。
+- **feat(llm_policy)［r311 兑现登记］**: `LLMCallPolicy`/`llm_guard`/`guarded_stream` 包根导出+`resilient_ask/resilient_extract/resilient_stream` 三名退役（nexus/resilient_llm.py 删除，全仓零业务消费 gate+rg 双证，s155 审计器 wired 基线 6→4 跟迁，thinking_cap_scan 死词清）——组合编排职责由 nexus.llm_policy 承接（tutorCrew/geniusStudent 双仓试点在产）。
 - **test**: 门面守底 16（契约面/单飞/降级/429 退避/SSRF payload）。
 
 ## [1.248.0] - 2026-12-09

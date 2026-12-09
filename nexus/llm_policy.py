@@ -52,6 +52,9 @@ def llm_guard(
 
     per-call 的 require_configured/background 传 None 时取 policy 声明值，
     显式传入覆盖——同一仓不同函数不同档位的场景不用拆多个 policy 实例。
+    门禁契约（P2-3 钉死）：init 恒先跑、is_configured 为 init 后复检（fail-closed
+    语义=init 失败或复检不过一律 fallback，与 configure_ironman 的 fail-open 相反）；
+    require_configured=True 而漏配 is_configured 钩子时构造期 fail-fast 不静默放行。
     """
     def deco(fn):
         @functools.wraps(fn)
@@ -63,8 +66,11 @@ def llm_guard(
             if policy.init is not None and not await policy.init():
                 return fb
             need_configured = policy.require_configured if require_configured is None else require_configured
-            if need_configured and policy.is_configured is not None and not policy.is_configured():
-                return fb
+            if need_configured:
+                if policy.is_configured is None:
+                    raise ValueError(f"require_configured 声明缺 is_configured 钩子（fail-closed 契约不容静默放行）")
+                if not policy.is_configured():
+                    return fb
             bg = policy.background if background is None else background
             guard = policy.cost_guard() if policy.cost_guard is not None else get_cost_guard()
             try:
@@ -101,9 +107,12 @@ async def guarded_stream(
         if policy.init is not None and not await policy.init():
             yield fallback_text
             return
-        if policy.require_configured and policy.is_configured is not None and not policy.is_configured():
-            yield fallback_text
-            return
+        if policy.require_configured:
+            if policy.is_configured is None:
+                raise ValueError("require_configured 声明缺 is_configured 钩子（fail-closed 契约不容静默放行）")
+            if not policy.is_configured():
+                yield fallback_text
+                return
         check = await (policy.cost_guard() if policy.cost_guard is not None else get_cost_guard()).check_budget(estimated_tokens=policy.estimated_tokens)
         if not check.get("allowed"):
             logger.warning("guarded_stream %s budget blocked: %s", name, check.get("reason"))

@@ -41,8 +41,13 @@ def register_stack_component(name: str, factory: ComponentFactory) -> None:
 
 
 def register_builtin_factories(factories: dict[str, ComponentFactory]) -> None:
-    """内置组件工厂批量注册（fastapi_setup 装配面专用，模块装载期一次性）。"""
-    _COMPONENT_REGISTRY.update(factories)
+    """内置组件工厂批量注册（fastapi_setup 装配面专用，模块装载期一次性）。
+
+    setdefault 语义：业务若抢在 import fastapi_setup 前注册了同名组件，
+    内置装载不静默覆写——与 register_stack_component 的禁覆写承诺同构。
+    """
+    for name, factory in factories.items():
+        _COMPONENT_REGISTRY.setdefault(name, factory)
 
 
 def mount_component(
