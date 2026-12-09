@@ -1,7 +1,7 @@
 """认证核心会话端点组装器：登录/注册/刷新/会话信息/公开配置。"""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials
 
 from nexus.auth import get_current_user_full
@@ -15,13 +15,13 @@ logger = get_logger("nexus.auth_route_endpoints")
 def add_core_endpoints(router: APIRouter, ctx: _AuthCtx, eps: set[str]) -> None:
     if "login" in eps:
 
-        @router.post("/login")
-        async def login(request: LoginRequest) -> object:
+        async def login(payload: LoginRequest, request: Request) -> object:
+            # Request 参数必须叫 request：rate_limit 装饰器 _find_request 按名取
             try:
                 login_kwargs = (
-                    {"phone": request.phone, "password": request.password}
-                    if request.login_type == "phone"
-                    else {"username": request.username, "password": request.password}
+                    {"phone": payload.phone, "password": payload.password}
+                    if payload.login_type == "phone"
+                    else {"username": payload.username, "password": payload.password}
                 )
                 result: dict[str, object] = await ctx.sdk().login(**login_kwargs)
                 if not result.get("success"):
@@ -48,6 +48,15 @@ def add_core_endpoints(router: APIRouter, ctx: _AuthCtx, eps: set[str]) -> None:
                 )
             except Exception as exc:
                 return ctx.handle(exc)
+
+        # 登录限流 opt-in（默认关）：rate_limit 装饰器为 nexus 现成原语
+        # （UC login 同款）；limit 回调返回空串即放行=运行时灰度旋钮。
+        # 复合键/阈值经回调自定义（oneNote 5/300 为首个消费方）。
+        if ctx.login_rate_limit is not None:
+            from nexus.rate_limit import rate_limit
+
+            login = rate_limit(ctx.login_rate_limit, scope="nexus.auth_router.login")(login)
+        router.post("/login")(login)
 
     if "register" in eps:
 

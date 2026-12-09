@@ -75,6 +75,11 @@ class UserTokenVerifier:
         payload: Optional[Dict[str, object]] = await self._decode(token)
         if payload is None:
             return False
+        # type 闸下沉（黑名单式，与 uc_sdk/auth_verify 同窗同形态 2026-12）：
+        # refresh/mfa_challenge 令牌不得过用户令牌门；无 type claim 的自铸
+        # token（r167 判例 e2e 通道）不受影响。
+        if payload.get("type") in ("refresh", "mfa_challenge"):
+            return False
         self._cache.set(token, True)
         return True
 

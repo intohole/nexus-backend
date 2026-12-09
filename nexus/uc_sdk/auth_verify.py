@@ -3,6 +3,10 @@
 信任边界（S202 IA3 判留声明）：本地 HS256 层承载舰队 e2e 自铸 token 通道（r167 判例），
 持有 UC__JWT_SECRET 即可伪造 token——收窄须与 middleware_auth 同窗同纪律（触发器=
 IA8 secret-scanning 窗/e2e RS256 迁移专项/首次泄露事故），勿单面收窄。
+
+type 闸（黑名单式）：JWKS/本地两路径均拒 refresh/mfa_challenge 当 access 用
+（2026-12 同窗下沉，与 UC jwt.verify_token 同形态；无 type claim 的自铸
+token 不受影响）。此前 refresh token（7 天有效）可在业务侧当 access 用满全周期。
 """
 import logging
 import time
@@ -90,6 +94,12 @@ class TokenVerifyMixin:
         if exp and datetime.now(timezone.utc) > datetime.fromtimestamp(exp, tz=timezone.utc):
             return {"success": False, "detail": "Token expired"}
 
+        # type 闸下沉（黑名单式，与 UC jwt.verify_token 同形态）：refresh/
+        # mfa_challenge 令牌不得当 access 用（此前可当 access 用满 7 天）。
+        # 黑名单式不拒无 type claim 的自铸 token（r167 判例 e2e 通道），白名单式禁用。
+        if payload.get("type") in ("refresh", "mfa_challenge"):
+            return {"success": False, "detail": "Token type not allowed for user access"}
+
         jti = payload.get("jti")
         if jti:
             cached = await self._blacklist_cache.is_blacklisted(jti)
@@ -150,6 +160,11 @@ class TokenVerifyMixin:
         exp = payload.get("exp")
         if exp and datetime.now(timezone.utc) > datetime.fromtimestamp(exp, tz=timezone.utc):
             return {"success": False, "detail": "Token expired"}
+
+        # type 闸下沉（黑名单式，与 JWKS 路径/UC jwt.verify_token 同形态）；
+        # 无 type claim 的自铸 token（r167 e2e 通道）不受影响。
+        if payload.get("type") in ("refresh", "mfa_challenge"):
+            return {"success": False, "detail": "Token type not allowed for user access"}
 
         jti = payload.get("jti")
         if jti:

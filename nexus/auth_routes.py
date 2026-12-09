@@ -55,6 +55,7 @@ class _AuthCtx:
     post_login_hook: Optional[PostActionHook]
     post_register_hook: Optional[PostActionHook]
     me_transformer: Optional[MeTransformer]
+    login_rate_limit: Optional[Callable[[], str]] = None
 
 
 def _make_handle(wrap_err: ErrWrapper) -> Callable[[Exception], object]:
@@ -86,6 +87,7 @@ def create_auth_router(
     post_login_hook: Optional[PostActionHook] = None,
     post_register_hook: Optional[PostActionHook] = None,
     me_transformer: Optional[MeTransformer] = None,
+    login_rate_limit: Optional[Callable[[], str]] = None,
 ) -> APIRouter:
     if uc_sdk_provider is None:
         raise ValueError("uc_sdk_provider is required")
@@ -107,6 +109,7 @@ def create_auth_router(
         post_login_hook=post_login_hook,
         post_register_hook=post_register_hook,
         me_transformer=me_transformer,
+        login_rate_limit=login_rate_limit,
     )
     add_core_endpoints(router, ctx, eps)
     if password_ops:
