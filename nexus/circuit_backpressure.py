@@ -42,11 +42,14 @@ class CircuitBackpressure:
         self,
         clock: Callable[[], float] = time.time,
         default_cooldown: float = _DEFAULT_COOLDOWN_SECONDS,
+        max_backoff_multiplier: float = 4.0,
     ) -> None:
         self._clock = clock
         self._default_cooldown = default_cooldown
+        self._max_backoff_multiplier = max_backoff_multiplier
         self._open_until: float = 0.0
         self._suppressed: int = 0
+        self._consecutive_opens: int = 0
 
     @property
     def active(self) -> bool:
@@ -71,12 +74,18 @@ class CircuitBackpressure:
         )
 
     def record_open(self, exc: BaseException) -> None:
-        """消费侧喂 CircuitBreakerOpenError 开窗；窗内幂等（不重置不重开）。"""
+        """消费侧喂 CircuitBreakerOpenError 开窗；窗内幂等（不重置不重开）。
+
+        连续开窗退避（S275）：窗尾探测立即再失败=上游仍不可达，窗长按
+        2^n 递增（封顶 max_backoff_multiplier）减少「30s 循环探测」浪费；
+        任一次真实成功清零退避（恢复即时性只牺牲一个窗长）。"""
         if self.active:
             return
-        cooldown = self._parse_cooldown(exc)
+        multiplier = min(self._max_backoff_multiplier, 2.0 ** self._consecutive_opens)
+        cooldown = self._parse_cooldown(exc) * multiplier
         self._open_until = self._clock() + cooldown
         self._suppressed = 0
+        self._consecutive_opens += 1
         logger.error("LLM 熔断背压窗开启（%.0fs）: %s", cooldown, exc)
 
     def record_success(self, entry: str = "") -> None:
@@ -86,6 +95,7 @@ class CircuitBackpressure:
             logger.info("LLM 熔断背压窗关闭: %s 恢复成功, suppressed=%d", entry, suppressed)
         self._suppressed = 0
         self._open_until = 0.0
+        self._consecutive_opens = 0
 
     def _parse_cooldown(self, exc: BaseException) -> float:
         match = _RETRY_AFTER_PATTERN.search(str(exc))

@@ -126,3 +126,45 @@ def test_skip_exception_carries_retry_after() -> None:
     exc = CircuitBackpressureSkip("skip", retry_after=7.5)
     assert exc.retry_after == 7.5
     assert "skip" in str(exc)
+
+
+def test_consecutive_open_escalates_cooldown() -> None:
+    clock = FakeClock()
+    gate = CircuitBackpressure(clock=clock)
+    gate.record_open(_open_error(30.0))
+    assert 29.0 <= gate.remaining() <= 30.0
+    clock.advance(31.0)
+    gate.record_open(_open_error(30.0))
+    assert 59.0 <= gate.remaining() <= 60.0
+    clock.advance(61.0)
+    gate.record_open(_open_error(30.0))
+    assert 119.0 <= gate.remaining() <= 120.0
+    clock.advance(121.0)
+    gate.record_open(_open_error(30.0))
+    assert 119.0 <= gate.remaining() <= 120.0
+    clock.advance(121.0)
+    gate.record_open(_open_error(30.0))
+    assert 119.0 <= gate.remaining() <= 120.0
+
+
+def test_record_success_resets_escalation() -> None:
+    clock = FakeClock()
+    gate = CircuitBackpressure(clock=clock)
+    gate.record_open(_open_error(30.0))
+    clock.advance(31.0)
+    gate.record_open(_open_error(30.0))
+    clock.advance(61.0)
+    gate.record_success("llm_text")
+    gate.record_open(_open_error(30.0))
+    assert 29.0 <= gate.remaining() <= 30.0
+
+
+def test_escalation_capped_by_param() -> None:
+    clock = FakeClock()
+    gate = CircuitBackpressure(clock=clock, max_backoff_multiplier=2.0)
+    gate.record_open(_open_error(30.0))
+    clock.advance(31.0)
+    gate.record_open(_open_error(30.0))
+    clock.advance(61.0)
+    gate.record_open(_open_error(30.0))
+    assert 59.0 <= gate.remaining() <= 60.0
