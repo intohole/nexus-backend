@@ -162,9 +162,16 @@ class LLMCore:
                         await record_llm_outcome(
                             entry_key, TimeoutError("LLM call cancelled (likely timeout)")
                         )
+                    else:
+                        await entry_circuit.release_neutral()
                     raise
                 except Exception as e:
-                    await record_llm_outcome(entry_key, e)
+                    from nexus.ironman_instrument import _classify_failure
+
+                    if _classify_failure(e) == "provider":
+                        await record_llm_outcome(entry_key, e)
+                    else:
+                        await entry_circuit.release_neutral()
                     raise
                 await record_llm_outcome(entry_key, None, response)
                 extract_content(response, request_id)

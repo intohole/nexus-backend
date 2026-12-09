@@ -44,6 +44,7 @@ class LoopLimits:
     max_result_chars: int = 1600
     max_illegal: int = 3
     max_repeat: int = 2
+    history_window: int = 6
 
 
 @dataclass(frozen=True)
@@ -97,10 +98,16 @@ _TOOL_RESULT_FENCE_CLOSE = "<<<END_TOOL_RESULT>>>"
 _FENCE_TOKENS = ("<<<STATE>>>", "<<<END>>>", _TOOL_RESULT_FENCE_OPEN, _TOOL_RESULT_FENCE_CLOSE)
 
 
-def _sanitize_tool_result(text: str) -> str:
+def _sanitize_fence_tokens(text: str) -> str:
     for token in _FENCE_TOKENS:
         text = text.replace(token, f"〈{token.strip('<>')}〉")
     return text
+
+
+def _coerce_text(raw: object) -> str:
+    if isinstance(raw, (dict, list)):
+        return json.dumps(raw, ensure_ascii=False)
+    return str(raw or "").strip()
 
 
 async def _emit_step(hooks: LoopHooks | None, step: LoopStep) -> bool:
@@ -126,11 +133,8 @@ def parse_action(
     if kind not in tools and kind not in RESERVED_ACTIONS:
         raise ValueError(f"unknown action: {kind or '(empty)'}")
     raw_arg = data.get("arg")
-    if isinstance(raw_arg, (dict, list)):
-        arg = json.dumps(raw_arg, ensure_ascii=False)
-    else:
-        arg = str(raw_arg or "").strip()
-    state = str(data.get(state_field) or "")
+    arg = _coerce_text(raw_arg)
+    state = _coerce_text(data.get(state_field))
     if kind in RESERVED_ACTIONS:
         if len(state) < limits.min_state_chars:
             raise ValueError(f"{state_field} missing")
@@ -145,7 +149,10 @@ def render_default_prompt(view: LoopView) -> str:
     tools = "\n".join(
         f'{{"action":"{tool.name}"}} {tool.description}' for tool in view.tools
     )
-    history = "\n".join(view.history[-6:]) or "（无）"
+    window = max(0, view.limits.history_window)
+    shown = view.history[-window:] if window else ()
+    history = "\n".join(shown) or "（无）"
+    state_text = _sanitize_fence_tokens(view.state)
     return (
         f"# 工具循环（第 {view.step}/{view.limits.max_steps} 步；"
         f"已修订 {view.revised}/{view.limits.max_revise} 次）\n"
@@ -156,7 +163,7 @@ def render_default_prompt(view: LoopView) -> str:
         f"单次内容长度 {view.limits.min_state_chars}~{view.limits.max_state_chars} 字符。\n\n"
         f"# 最近工具结果\n{history}\n\n"
         f"# 当前版本（<<<STATE>>> 与 <<<END>>> 之间）\n"
-        f"<<<STATE>>>\n{view.state}\n<<<END>>>\n"
+        f"<<<STATE>>>\n{state_text}\n<<<END>>>\n"
     )
 
 
@@ -202,14 +209,13 @@ async def run_tool_loop(
         )
         try:
             data = await ask(renderer(view))
-        except Exception as exc:
-            history.append(f"[ask error] {str(exc)[:200]}")
+        except Exception:
             return LoopOutcome(state, steps, "ask_error", illegal, tool_uses, revised, elapsed_ms())
         try:
             action = parse_action(data, tool_map, limits, state_field)
         except ValueError as exc:
             illegal += 1
-            detail = str(exc)[:200]
+            detail = _sanitize_fence_tokens(str(exc)[:200])
             history.append(f"[illegal] {detail}")
             step_record = LoopStep(step, _ILLEGAL_ACTION, "", detail)
             steps.append(step_record)
@@ -252,7 +258,7 @@ async def run_tool_loop(
             result = await tool.handler(action.arg, state)
         except Exception as exc:
             result = f"tool error: {str(exc)[:200]}"
-        result = _sanitize_tool_result(result)
+        result = _sanitize_fence_tokens(result)
         if len(result) > limits.max_result_chars:
             result = result[: limits.max_result_chars] + f"…[已截断，共{len(result)}字符]"
         signature = f"{action.kind}|{action.arg}|{result}"

@@ -13,6 +13,7 @@ REQUEST_TIMEOUT = 90.0
 
 class _GatewayServiceBase:
     REQUEST_TIMEOUT = REQUEST_TIMEOUT
+    _instance: "_GatewayServiceBase | None" = None
 
     def __new__(cls) -> "_GatewayServiceBase":
         if cls._instance is None:
@@ -41,7 +42,7 @@ class _GatewayServiceBase:
                 self._base_url,
                 self._api_key,
                 self._model,
-            ) = await resolve_gateway_endpoint(config_key, default_model)
+            ) = await resolve_gateway_endpoint(config_key, default_model or "")
             self._resolved = True
             logger.info(
                 "%s resolved: base_url=%s model=%s",

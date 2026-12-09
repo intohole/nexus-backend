@@ -22,6 +22,7 @@ from ironman.skills.source import SkillCatalog
 from ironman.tools.registry import ToolRegistry
 
 if TYPE_CHECKING:
+    from ironman.agents.collaboration import CollabSession
     from ironman.agents.sub_agent import SubAgent
 
 from nexus.bee_memory import BeeMemoryBackend
@@ -46,7 +47,13 @@ def make_budgeted_payload_renderer(budget: MemoryBudget | None):
     if budget is None:
         return render_memory_context_bounded
 
-    def _renderer(payload: dict, *, self_app: str = "", kind: str = "", budget_chars: int | None = None):
+    def _renderer(
+        payload: dict,
+        *,
+        self_app: str = "",
+        kind: str = "",
+        budget_chars: int | None = None,
+    ) -> tuple[str, dict[str, object]]:
         text, readout = render_memory_context_bounded(
             payload, self_app=self_app, kind=kind, budget_chars=budget_chars
         )
@@ -67,7 +74,7 @@ class AgentHarness(KernelHarness):
         registry: SkillRegistry,
         instructions: InstructionBundle,
         tools: ToolRegistry,
-        collab,
+        collab: "CollabSession",
         memory_backend: BeeMemoryBackend | None = None,
         evolution: SkillEvolutionReview | None = None,
         lifecycle: PromptLifecycle | None = None,

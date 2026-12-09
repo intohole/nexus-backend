@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 from typing import Optional
 
@@ -37,12 +38,12 @@ _bootstrap: Optional[object] = None
 _init_app_name: Optional[str] = None
 _lock: asyncio.Lock = asyncio.Lock()
 
-# P0: 配置热更新 - Bootstrap TTL 自动重载（5分钟过期，下次调用时重建）
-_BOOTSTRAP_TTL: float = 300.0
+# P0: 配置热更新 - Bootstrap TTL 自动重载（默认 5 分钟过期，下次调用时重建）
+_BOOTSTRAP_TTL: float = float(os.environ.get("NEXUS_IRONMAN_BOOTSTRAP_TTL_S", "") or 300.0)
 _bootstrap_ts: float = 0.0
 
-_ENSURE_RETRY_INITIAL: float = 30.0
-_ENSURE_RETRY_MAX: float = 300.0
+_ENSURE_RETRY_INITIAL: float = float(os.environ.get("NEXUS_IRONMAN_ENSURE_RETRY_INITIAL_S", "") or 30.0)
+_ENSURE_RETRY_MAX: float = float(os.environ.get("NEXUS_IRONMAN_ENSURE_RETRY_MAX_S", "") or 300.0)
 _ensure_task: Optional[asyncio.Task] = None
 
 

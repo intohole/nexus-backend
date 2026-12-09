@@ -186,16 +186,27 @@ async def stream_chunks(
     _USAGE_FIELDS = ("prompt_tokens", "completion_tokens", "cached_tokens", "total_tokens")
     for attempt in range(max_attempts):
         attempt_usage: _Optional[object] = None
-        async for chunk in chat_stream(messages=msgs, llm=llm_opts):
-            if chunk.content:
-                piece = think_filter.feed(chunk.content)
-                if piece:
-                    has_content = True
-                    yield piece
-            if chunk.usage is not None:
-                attempt_usage = chunk.usage
-            if chunk.model:
-                last_model = chunk.model
+        try:
+            async for chunk in chat_stream(messages=msgs, llm=llm_opts):
+                if chunk.content:
+                    piece = think_filter.feed(chunk.content)
+                    if piece:
+                        has_content = True
+                        yield piece
+                if chunk.usage is not None:
+                    attempt_usage = chunk.usage
+                if chunk.model:
+                    last_model = chunk.model
+        except Exception as exc:
+            metrics.record(
+                app_name,
+                last_model,
+                time.monotonic() - start,
+                tokens=usage_totals.get("total_tokens", 0),
+                error=type(exc).__name__,
+                cached_tokens=usage_totals.get("cached_tokens", 0),
+            )
+            raise
         if attempt_usage is not None:
             for field in _USAGE_FIELDS:
                 usage_totals[field] = usage_totals.get(field, 0) + int(getattr(attempt_usage, field, 0) or 0)
@@ -214,6 +225,7 @@ async def stream_chunks(
         time.monotonic() - start,
         tokens=usage_totals.get("total_tokens", 0),
         error=None,
+        cached_tokens=usage_totals.get("cached_tokens", 0),
     )
     if usage_sink is not None and usage_totals:
         usage_sink.update(

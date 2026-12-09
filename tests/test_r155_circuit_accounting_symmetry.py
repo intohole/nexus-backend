@@ -204,3 +204,83 @@ def test_is_retryable_quota_errors_not_retryable():
 
     assert is_retryable_error(CreditsInsufficientError("余额不足")) is False
     assert is_retryable_error(BudgetExceededError("daily cap")) is False
+
+
+# ---------------------------------------------------------------------------
+# LLMCore 主链同律（本地失败不喂熔断 + 中性取消归还配额）
+# ---------------------------------------------------------------------------
+
+
+def _core_service():
+    from nexus.llm_core import LLMCore
+
+    return object.__new__(LLMCore)
+
+
+@pytest.mark.asyncio
+async def test_llm_core_local_failure_releases_probe_quota(monkeypatch):
+    import contextlib
+
+    import nexus.llm_core as core
+    from nexus.credits import CreditsInsufficientError
+
+    fake = _FakeCircuit()
+    recorded: list[object] = []
+
+    async def _fake_record(key, error, response=None):  # noqa: ANN001
+        recorded.append(error)
+
+    @contextlib.asynccontextmanager
+    async def _fake_telemetry(*args, **kwargs):  # noqa: ANN002,ANN003
+        yield SimpleNamespace(), 0.0
+
+    async def _do():
+        raise CreditsInsufficientError("余额不足")
+
+    monkeypatch.setattr(core, "get_llm_circuit", lambda key: fake)
+    monkeypatch.setattr(core, "record_llm_outcome", _fake_record)
+    monkeypatch.setattr(core, "llm_telemetry", _fake_telemetry)
+    monkeypatch.setattr(core, "effective_retries", lambda n: n)
+
+    with pytest.raises(CreditsInsufficientError):
+        await _core_service()._execute(
+            _do, timeout=5.0, max_retries=1, app_name="t", request_id="-", kind="chat",
+        )
+
+    assert "acquire" in fake.calls
+    assert "release_neutral" in fake.calls, f"本地失败须归还探测配额，实得 {fake.calls}"
+    assert recorded == [], f"本地失败不得喂熔断，实得 {recorded}"
+
+
+@pytest.mark.asyncio
+async def test_llm_core_cancelled_neutral_returns_quota(monkeypatch):
+    import asyncio
+    import contextlib
+
+    import nexus.llm_core as core
+
+    fake = _FakeCircuit()
+    recorded: list[object] = []
+
+    async def _fake_record(key, error, response=None):  # noqa: ANN001
+        recorded.append(error)
+
+    @contextlib.asynccontextmanager
+    async def _fake_telemetry(*args, **kwargs):  # noqa: ANN002,ANN003
+        yield SimpleNamespace(), 0.0
+
+    async def _do():
+        raise asyncio.CancelledError()
+
+    monkeypatch.setattr(core, "get_llm_circuit", lambda key: fake)
+    monkeypatch.setattr(core, "record_llm_outcome", _fake_record)
+    monkeypatch.setattr(core, "llm_telemetry", _fake_telemetry)
+    monkeypatch.setattr(core, "effective_retries", lambda n: n)
+
+    with pytest.raises(asyncio.CancelledError):
+        await _core_service()._execute(
+            _do, timeout=5.0, max_retries=1, app_name="t", request_id="-", kind="chat",
+        )
+
+    assert "release_neutral" in fake.calls, f"裸取消须中性归还探测配额，实得 {fake.calls}"
+    assert recorded == []
