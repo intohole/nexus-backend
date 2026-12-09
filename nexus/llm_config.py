@@ -51,6 +51,11 @@ _GATEWAY_MIN_RETRIES = 2
 
 
 def effective_retries(max_retries: int) -> int:
+    """网关模式重试地板：网关 failover 之外仍保留 NEXUS_GATEWAY_MIN_RETRIES 次兜底。
+
+    语义=取 max(调用方声明, 地板)，不是降低重试；三层重试叠写收敛（D6b）
+    须以生产放大读数为触发，本函数只负责地板可配置。
+    """
     try:
         from nexus.ironman import is_gateway_mode
         if is_gateway_mode():

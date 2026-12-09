@@ -1,7 +1,6 @@
 """LLM 统一接入层核心：单例、网关路由前置、确定性缓存与主链 chat."""
 from __future__ import annotations
 
-import asyncio
 import os
 import time
 from typing import TYPE_CHECKING, Optional
@@ -12,7 +11,8 @@ from nexus.logging import get_logger
 if TYPE_CHECKING:
     from nexus.llm import LLMService
 
-from nexus.circuit_breaker import get_llm_circuit, llm_provider_key, record_llm_outcome
+from nexus.circuit_breaker import get_llm_circuit, llm_provider_key
+from nexus.circuit_guard import run_guarded
 from nexus.credits import credits_gateway_handled
 from nexus.llm_budget import (
     DEFAULT_TEMPERATURE,
@@ -153,27 +153,7 @@ class LLMCore:
         entry_circuit = get_llm_circuit(entry_key)
         async with llm_telemetry(kind, app_name, request_id, feature=feature) as (metrics, start):
             async def _do_with_circuit() -> object:
-                await entry_circuit.acquire_call()
-                try:
-                    response: object = await do()
-                except asyncio.CancelledError:
-                    task = asyncio.current_task()
-                    if task is not None and task.cancelling() > 0:
-                        await record_llm_outcome(
-                            entry_key, TimeoutError("LLM call cancelled (likely timeout)")
-                        )
-                    else:
-                        await entry_circuit.release_neutral()
-                    raise
-                except Exception as e:
-                    from nexus.ironman_instrument import _classify_failure
-
-                    if _classify_failure(e) == "provider":
-                        await record_llm_outcome(entry_key, e)
-                    else:
-                        await entry_circuit.release_neutral()
-                    raise
-                await record_llm_outcome(entry_key, None, response)
+                response = await run_guarded(entry_circuit, entry_key, do)
                 extract_content(response, request_id)
                 return response
             response: object = await with_llm_retry(

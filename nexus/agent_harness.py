@@ -8,7 +8,7 @@ nexus 侧只留四缝：①working 上下文读写（接 nexus.harness_working+b
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Sequence
+from typing import TYPE_CHECKING, Sequence, cast
 
 from ironman.context_assembly import ContextAssembler
 from ironman.kernel.capabilities import KernelHarness
@@ -24,6 +24,7 @@ from ironman.tools.registry import ToolRegistry
 if TYPE_CHECKING:
     from ironman.agents.collaboration import CollabSession
     from ironman.agents.sub_agent import SubAgent
+    from ironman.kernel.ports import KernelMemoryBackend, MemoryBudgetPort
 
 from nexus.bee_memory import BeeMemoryBackend
 from nexus.harness_llm import LLMExecutor, gateway_executor
@@ -91,7 +92,7 @@ class AgentHarness(KernelHarness):
             tools=tools,
             collab=collab,
             skill_registry=registry,
-            memory_backend=memory_backend,
+            memory_backend=cast("KernelMemoryBackend | None", memory_backend),
             evolution=evolution,
             lifecycle=lifecycle,
             llm_executor=llm_executor,
@@ -132,18 +133,18 @@ class AgentHarness(KernelHarness):
         top_k: int = 10,
         max_chars: int = 1200,
         history_max_chars: int | None = None,
-        budget: MemoryBudget | None = None,
+        budget: "MemoryBudgetPort | None" = None,
     ):
         from ironman.kernel.ports import KernelWorkingContext
 
         context = await _read_working_context(
-            self._memory_backend,
+            self.memory_backend,
             self._profile.app_name,
             history_turns=history_turns,
             top_k=top_k,
             max_chars=max_chars,
             history_max_chars=history_max_chars,
-            budget=budget,
+            budget=cast("MemoryBudget | None", budget),
         )
         return KernelWorkingContext(
             history=context.history,
@@ -158,17 +159,17 @@ class AgentHarness(KernelHarness):
         top_k: int = 10,
         max_chars: int = 1200,
         history_max_chars: int | None = None,
-        budget: MemoryBudget | None = None,
+        budget: "MemoryBudgetPort | None" = None,
     ) -> int:
         return await _restore_working_memory(
             self._memory,
-            self._memory_backend,
+            self.memory_backend,
             self._profile.app_name,
             history_turns=history_turns,
             top_k=top_k,
             max_chars=max_chars,
             history_max_chars=history_max_chars,
-            budget=budget,
+            budget=cast("MemoryBudget | None", budget),
         )
 
     # ---- 显式类型面（kernel 侧鸭子协议的 nexus 签名投影）----
@@ -179,12 +180,14 @@ class AgentHarness(KernelHarness):
         prompt: str = "",
         channel: str = "image",
         session_id: str = "",
-        budget: MemoryBudget | None = None,
+        budget: "MemoryBudgetPort | None" = None,
     ) -> dict[str, object] | None:
-        if self._memory_backend is None:
+        backend = self.memory_backend
+        if backend is None:
             return None
-        return await self._memory_backend.add_image(
-            image, prompt=prompt, channel=channel, session_id=session_id, budget=budget
+        return await backend.add_image(
+            image, prompt=prompt, channel=channel, session_id=session_id,
+            budget=cast("MemoryBudget | None", budget),
         )
 
     async def recall_image(
@@ -193,12 +196,14 @@ class AgentHarness(KernelHarness):
         prompt: str = "",
         limit: int = 5,
         scope: MemoryScope | None = None,
-        budget: MemoryBudget | None = None,
+        budget: "MemoryBudgetPort | None" = None,
     ) -> list[MemoryItem]:
-        if self._memory_backend is None:
+        backend = self.memory_backend
+        if backend is None:
             return []
-        return await self._memory_backend.recall_image(
-            image, prompt=prompt, limit=limit, scope=scope, budget=budget
+        return await backend.recall_image(
+            image, prompt=prompt, limit=limit, scope=scope,
+            budget=cast("MemoryBudget | None", budget),
         )
 
     # ---- spawn 兼容缝（r259 形态：旗读缝在 nexus，kernel 收显式参数）----
@@ -210,7 +215,7 @@ class AgentHarness(KernelHarness):
         extra_sections: Sequence[PromptSection] = (),
         inject_memory: bool | None = None,
         hooks: Sequence[object] | None = None,
-        config_overrides: dict[str, object] | None = None,
+        config_overrides: Mapping[str, object] | None = None,
     ):
         return await super().spawn_chat(
             name=name,
@@ -230,7 +235,7 @@ class AgentHarness(KernelHarness):
         extra_sections: Sequence[PromptSection] = (),
         inject_memory: bool | None = None,
         hooks: Sequence[object] | None = None,
-        config_overrides: dict[str, object] | None = None,
+        config_overrides: Mapping[str, object] | None = None,
         delegate_workers: "Mapping[str, SubAgent] | None" = None,
     ):
         return await super().spawn_react(
@@ -252,7 +257,7 @@ class AgentHarness(KernelHarness):
         extra_sections: Sequence[PromptSection] = (),
         inject_memory: bool | None = None,
         hooks: Sequence[object] | None = None,
-        config_overrides: dict[str, object] | None = None,
+        config_overrides: Mapping[str, object] | None = None,
     ):
         return await super().spawn_super(
             name=name,

@@ -43,38 +43,16 @@ def gateway_executor(app_name: str) -> LLMExecutor:
     async def _execute(request: LLMRequest) -> LLMResponse:
         # 长生命周期 executor 每次调用复核：bootstrap 换 app / 网关模式翻转后身份门不失效（纯内存检查）
         ensure_gateway_route(app_name)
-        # r270 刀8 顺刀（挑刺席裁定随刀8② 同族）：agent/harness 第六缝熔断+outcome
-        # 接线——旧行为 credits 有账但零熔断零指标（同 provider 宕机时 agent loop 裸打）。
+        # r270 刀8 顺刀：agent/harness 第六缝熔断+outcome 接线——统一走
+        # nexus.circuit_guard 单源（provider 失败记熔断/本地失败归还探测配额）。
         # 键空间=默认通道（llm_provider_key(None)，与模块级 chat(llm=None) 同通道同熔断语义）。
         from ironman._facade import execute
 
-        from nexus.circuit_breaker import get_llm_circuit, llm_provider_key, record_llm_outcome
-        # r155 刀③：私有导入收编（r153 §29 ⑫ 兑现）——迁公开缝 execute（函数体
-        # 属性查找门面，运行期命中插桩换绑后的 _credits_execute，credits 预检/
-        # 计量/扣费语义不变；禁模块级别名=import 期绑原对象绕计量）。
+        from nexus.circuit_breaker import get_llm_circuit, llm_provider_key
+        from nexus.circuit_guard import run_guarded
 
-        circuit = get_llm_circuit(llm_provider_key(None))
-        await circuit.acquire_call()  # CircuitBreakerOpenError 直接传播=agent 面同款熔断拒绝
-        try:
-            result = await execute(request)
-        except Exception as exc:
-            # r270 评审修正①：同款失败分类——仅 provider 异常记熔断（本地/取消/中止不连坐）
-            from nexus.ironman_instrument import _classify_failure
-
-            if _classify_failure(exc) == "provider":
-                await record_llm_outcome(llm_provider_key(None), exc, None)
-            else:
-                # r272 刀21+M7：非 provider 失败不记熔断且显式归还探测配额
-                # （HALF_OPEN 名额烧穿根治的 executor 侧对称面）
-                await circuit.release_neutral()
-            raise
-        except BaseException:
-            # r272 刀21+M7：CancelledError 等中性退出归还探测配额（except Exception
-            # 不捕 BaseException——旧形态此处配额只烧不还）
-            await circuit.release_neutral()
-            raise
-        await record_llm_outcome(llm_provider_key(None), None, result)
-        return result
+        key = llm_provider_key(None)
+        return await run_guarded(get_llm_circuit(key), key, lambda: execute(request))
 
     return _execute
 
@@ -103,32 +81,18 @@ def streaming_gateway_executor(app_name: str) -> LLMExecutor:
 
         async def generate_stream(self, request: LLMRequest) -> AsyncGenerator[StreamChunk, None]:
             ensure_gateway_route(app_name)
-            from nexus.circuit_breaker import get_llm_circuit, llm_provider_key, record_llm_outcome
+            from nexus.circuit_breaker import get_llm_circuit, llm_provider_key
+            from nexus.circuit_guard import stream_guarded
 
-            circuit = get_llm_circuit(llm_provider_key(None))
-            await circuit.acquire_call()  # OPEN=短路零请求（镜像 __call__ 拒绝语义）
             # 函数级 import=插桩换绑命中（credits preflight/计费不旁路）
             from ironman._facade_stream import _stream_engine
 
-            completed = False
-            try:
-                req = request.model_copy(update={"stream": True, "stream_include_usage": True})
-                async for chunk in _stream_engine(req, LLMOptions(), "agent_stream"):
-                    yield chunk
-                completed = True
-            except Exception as exc:
-                from nexus.ironman_instrument import _classify_failure
-
-                if _classify_failure(exc) == "provider":
-                    await record_llm_outcome(llm_provider_key(None), exc, None)
-                else:
-                    await circuit.release_neutral()
-                raise
-            except BaseException:
-                await circuit.release_neutral()
-                raise
-            if completed:
-                await record_llm_outcome(llm_provider_key(None), None, None)
+            req = request.model_copy(update={"stream": True, "stream_include_usage": True})
+            key = llm_provider_key(None)
+            async for chunk in stream_guarded(
+                get_llm_circuit(key), key, _stream_engine(req, LLMOptions(), "agent_stream")
+            ):
+                yield chunk
 
     return _StreamingExecutor()
 

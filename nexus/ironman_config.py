@@ -78,7 +78,8 @@ async def default_config_loader(app_name: str) -> dict[str, object]:
 def is_gateway_mode() -> bool:
     """P2: 当前 ironman 是否通过 prompt-manager 网关模式调用。
 
-    由 default_config_loader 写入。用于 LLMService 判断是否降低重试次数
-    （网关已有 failover，无需业务层多重试）。
+    由 default_config_loader 写入。网关模式提供 failover，但业务层仍保留
+    最低重试地板（effective_retries：兜住网关自身瞬时错误）；三层叠写收敛
+    已登记 D6b 触发器，改动须以生产放大读数为依据。
     """
     return _via_gateway

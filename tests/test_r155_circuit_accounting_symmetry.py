@@ -221,6 +221,7 @@ def _core_service():
 async def test_llm_core_local_failure_releases_probe_quota(monkeypatch):
     import contextlib
 
+    import nexus.circuit_breaker as cb
     import nexus.llm_core as core
     from nexus.credits import CreditsInsufficientError
 
@@ -238,7 +239,7 @@ async def test_llm_core_local_failure_releases_probe_quota(monkeypatch):
         raise CreditsInsufficientError("余额不足")
 
     monkeypatch.setattr(core, "get_llm_circuit", lambda key: fake)
-    monkeypatch.setattr(core, "record_llm_outcome", _fake_record)
+    monkeypatch.setattr(cb, "record_llm_outcome", _fake_record)
     monkeypatch.setattr(core, "llm_telemetry", _fake_telemetry)
     monkeypatch.setattr(core, "effective_retries", lambda n: n)
 
@@ -257,6 +258,7 @@ async def test_llm_core_cancelled_neutral_returns_quota(monkeypatch):
     import asyncio
     import contextlib
 
+    import nexus.circuit_breaker as cb
     import nexus.llm_core as core
 
     fake = _FakeCircuit()
@@ -273,7 +275,7 @@ async def test_llm_core_cancelled_neutral_returns_quota(monkeypatch):
         raise asyncio.CancelledError()
 
     monkeypatch.setattr(core, "get_llm_circuit", lambda key: fake)
-    monkeypatch.setattr(core, "record_llm_outcome", _fake_record)
+    monkeypatch.setattr(cb, "record_llm_outcome", _fake_record)
     monkeypatch.setattr(core, "llm_telemetry", _fake_telemetry)
     monkeypatch.setattr(core, "effective_retries", lambda n: n)
 
