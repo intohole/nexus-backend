@@ -2,6 +2,16 @@
 
 # Changelog
 
+## [1.249.0] - 2026-12-09
+
+### r312 搜索供给栈扁平化——web_search/browser 双薄门面重建（S269 搜索面重建决策卡触发兑现）
+
+- **feat(web_search)**: 重建 `nexus/web_search.py` 薄门面（r304 曾整模块退役，九仓消费悬空降级）——原 136+280 行委托链（ironman WebSearchTool→moutain suluseek→多引擎适配）收敛为单跳 httpx 直连 promptManager 网关 POST /web_search（网关侧持有 provider 编排：moutain 语料优先/豆包免费额度/DeepSeek/智谱兜底+缓存+配额+熔断）。契约保真：`WebSearchService.search/search_with_context/close`、`get_web_search_service` 单例、`SpiderSearchResult/SpiderSearchResponse`、`VALID_RECENCY_FILTERS`；recency 七值→四值降级（threeYears/fiveYears→oneYear，防静默丢时间过滤）；凭证收口 `get_promptmanager_config`（lion infra 注册表+PM_GATEWAY_API_KEY env 兜底）+并发首查单飞锁。
+- **feat(browser)**: 重建 `nexus/browser.py` 薄门面（同窗 r304 退役，xunji evidence_shot 静默失效）——snapshot/aria/extract 三活端点（matrix/pdf 已随 browserhub r306 退役不再重建），寻址 discovery 注册表+UC service token，BrowserHubError 429 结构化退避面同构 r249 壳。
+- **feat(exports)**: 包根 `_REEXPORTS` 恢复 3 名（SpiderSearchResponse/SpiderSearchResult/get_web_search_service→nexus.web_search），金集同步 +3；九仓（LifeCompass×3/resumeAI/WisePath/oneNote/goldenStock×3/goldenFish）+清单外三仓（tutorCrew/verseCraft/xunji）import 复原即真链复活，业务仓零改动零配置（凭证原语内单源）。
+- **feat(surface)**: 模块公开面 +10 登记——nexus.browser（BrowserHubClient/get_browser_client/get_browserhub_base_url）+nexus.web_search（WebSearchService/VALID_RECENCY_FILTERS）+包根 3 名；llm_policy 4 名归属其后续轮登记（并行在途非本窗产物）。
+- **test**: 门面守底 16（契约面/单飞/降级/429 退避/SSRF payload）。
+
 ## [1.248.0] - 2026-12-09
 
 ### r311 stack 组件参数通道+注册表化+splash 豁免缝

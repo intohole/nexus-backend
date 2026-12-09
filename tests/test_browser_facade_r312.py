@@ -1,0 +1,99 @@
+"""r312 browser 薄门面守底：三活端点契约（snapshot/aria/extract）+429 结构化退避面+
+BrowserHubError 三字段。传输层为单测边界桩，真链验收走部署后生产探针。"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import httpx
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from nexus.browser import (
+    BrowserHubClient,
+    BrowserHubError,
+    extract,
+    get_browser_client,
+    get_browserhub_base_url,
+    snapshot,
+)
+
+
+def _client_with_transport(handler) -> BrowserHubClient:
+    return BrowserHubClient(base_url="http://hub:8330", transport=httpx.MockTransport(handler))
+
+
+def test_client_identity():
+    assert get_browser_client() is get_browser_client()
+
+
+def test_env_base_url_priority(monkeypatch):
+    monkeypatch.setenv("BROWSERHUB_BASE_URL", "http://env-hub:8330/")
+    assert get_browserhub_base_url() == "http://env-hub:8330"
+
+
+def test_snapshot_posts_expected_payload():
+    captured = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["path"] = request.url.path
+        captured["json"] = request.read()
+        return httpx.Response(200, json={"asset_rel": "assets/x.png"})
+
+    resp = asyncio_run(_client_with_transport(handler).snapshot(
+        "https://example.com", allow_private=False, storage_state={"cookies": []}))
+    assert captured["path"] == "/api/browser/v1/snapshot"
+    assert b'"allow_private":false' in captured["json"].replace(b" ", b"")
+    assert resp["asset_rel"] == "assets/x.png"
+
+
+def test_extract_passes_wait_selector_and_format():
+    captured = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["json"] = request.read()
+        return httpx.Response(200, json={"html": "<div>x</div>"})
+
+    resp = asyncio_run(_client_with_transport(handler).extract(
+        "https://example.com", fmt="html", wait_selector=".main", allow_private=False))
+    body = captured["json"]
+    assert b'"format":"html"' in body.replace(b" ", b"")
+    assert b'"wait_selector":".main"' in body.replace(b" ", b"")
+    assert resp["html"] == "<div>x</div>"
+
+
+def test_busy_429_carries_structured_backoff():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, json={"detail": {"retry_after_ms": 1500, "queue_depth": 3}})
+
+    client = _client_with_transport(handler)
+    with pytest.raises(BrowserHubError) as exc:
+        asyncio_run(client.extract("https://example.com"))
+    assert exc.value.status_code == 429
+    assert exc.value.retry_after_ms == 1500
+    assert exc.value.queue_depth == 3
+
+
+def test_http_error_wraps_unreachable():
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused")
+
+    client = _client_with_transport(handler)
+    with pytest.raises(BrowserHubError) as exc:
+        asyncio_run(client.snapshot("https://example.com"))
+    assert exc.value.status_code is None
+    assert "不可达" in str(exc.value)
+
+
+def test_module_level_aliases():
+    assert callable(snapshot)
+    assert callable(extract)
+    assert "snapshot" in __import__("nexus.browser", fromlist=["__all__"]).__all__
+
+
+def asyncio_run(coro):
+    import asyncio
+    return asyncio.run(coro)
