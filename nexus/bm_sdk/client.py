@@ -125,6 +125,11 @@ class BeeMemorySDK(BaseAsyncClient):
             payload["max_chars"] = max_chars
         return await self._request("POST", "/api/memory/v1/recall", data=payload)
 
+    async def cite_events(self, event_ids: list) -> Dict:
+        """召回事件引用回写（r33 有效性闭环）：recall_context 渲染成功后
+        fire-and-forget 调用（渲染即引用的第一档代理信号）。"""
+        return await self._request("POST", "/api/memory/v1/recall/cited", data={"event_ids": event_ids})
+
     async def snapshot_memories(
         self,
         user_id: str,

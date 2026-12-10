@@ -24,6 +24,7 @@ from nexus.memory_contract import MemoryBudget
 logger = logging.getLogger("nexus.harness_working")
 
 HISTORY_HEADER = "以下是用户近期对话的记录（{count} 条），延续语境用："
+PROFILE_HEADER = "以下是用户画像摘要（{count} 段，跨应用沉淀）："
 WORKING_TRUNCATION_NOTE = "（另有 {dropped} 条上下文因预算截断，未注入）"
 
 
@@ -55,6 +56,7 @@ def render_working_context_bounded(
 ) -> tuple[str, dict[str, object]]:
     readout: dict[str, object] = {
         "history_items": 0,
+        "profile_items": 0,
         "memory_items": 0,
         "n_chars": 0,
         "truncated": False,
@@ -70,6 +72,16 @@ def render_working_context_bounded(
             content = as_str(item.get("content"))
             if content:
                 history_lines.append(f"- {item.get('role') or 'user'}: {content}")
+    profile_lines: list[str] = []
+    profile = payload.get("profile")
+    if isinstance(profile, list):
+        for section in profile:
+            if not isinstance(section, dict):
+                continue
+            content = as_str(section.get("content"))
+            name = as_str(section.get("section")) or "fact"
+            if content:
+                profile_lines.append(f"- 【{name}】{content}")
     memory_lines: list[str] = []
     memories = extract_memories(payload)
     if memories:
@@ -84,10 +96,12 @@ def render_working_context_bounded(
             note = item_note(source_app, as_date(memory.get("created_at")), False, False)
             memory_lines.append(f"- {content}{note}")
     readout["history_items"] = len(history_lines)
+    readout["profile_items"] = len(profile_lines)
     readout["memory_items"] = len(memory_lines)
-    if not history_lines and not memory_lines:
+    if not history_lines and not memory_lines and not profile_lines:
         return "", readout
     kept_history = history_lines
+    kept_profile = profile_lines
     kept_memory = memory_lines
     dropped = 0
     fence_cost = len(MEMORY_FENCE_OPEN) + len(MEMORY_FENCE_CLOSE) + 2
@@ -98,8 +112,17 @@ def render_working_context_bounded(
         room = budget_chars - len(FOOTER) - fence_cost - 2 - (len(WORKING_TRUNCATION_NOTE.format(dropped=9999)) + 1)
         if history_lines:
             room -= len(HISTORY_HEADER.format(count=len(history_lines))) + 1
+        if profile_lines:
+            room -= len(PROFILE_HEADER.format(count=len(profile_lines))) + 1
         if memory_lines:
             room -= len(SNAPSHOT_HEADER.format(count=len(memory_lines))) + 1
+        kept_profile = []
+        for line in profile_lines:
+            cost = len(line) + 1
+            if cost > room:
+                break
+            kept_profile.append(line)
+            room -= cost
         kept_history = []
         for line in reversed(history_lines):
             cost = len(line) + 1
@@ -115,8 +138,14 @@ def render_working_context_bounded(
                 break
             kept_memory.append(line)
             room -= cost
-        dropped = (len(history_lines) - len(kept_history)) + (len(memory_lines) - len(kept_memory))
+        dropped = (
+            (len(history_lines) - len(kept_history))
+            + (len(profile_lines) - len(kept_profile))
+            + (len(memory_lines) - len(kept_memory))
+        )
     sections: list[str] = []
+    if kept_profile:
+        sections.append(PROFILE_HEADER.format(count=len(kept_profile)) + "\n" + "\n".join(kept_profile))
     if kept_history:
         sections.append(HISTORY_HEADER.format(count=len(kept_history)) + "\n" + "\n".join(kept_history))
     if kept_memory:

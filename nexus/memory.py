@@ -219,10 +219,35 @@ async def recall_context(
     )
     if not payload:
         return ""
-    return await render_recall(
+    text = await render_recall(
         payload, self_app=self_app, user_id=uid, budget_chars=budget_chars,
         header=header, footer=footer
     )
+    _cite_fire_and_forget(sdk, payload, text)
+    return text
+
+
+def _cite_fire_and_forget(sdk: object, payload: dict, rendered: str) -> None:
+    """渲染即引用回写（r33 有效性闭环第一档）：渲染非空且响应带 event_id 时
+    异步回写 recall_events.cited。读数语义=「被组装进注入块」而非「模型真用了」
+    （如实声明）；任何失败静默吞掉，绝不影响注入主路径。"""
+    event_id = payload.get("event_id")
+    if not event_id or not rendered:
+        return
+    try:
+        import asyncio
+
+        async def _post():
+            try:
+                cite = getattr(sdk, "cite_events", None)
+                if cite is not None:
+                    await cite([event_id])
+            except Exception as exc:
+                logger.debug("cite fire-and-forget failed: %s", exc)
+
+        asyncio.get_running_loop().create_task(_post())
+    except Exception as exc:
+        logger.debug("cite scheduling failed: %s", exc)
 
 
 def empty_reason_of(payload: dict) -> str:
