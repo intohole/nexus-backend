@@ -2,6 +2,17 @@
 
 # Changelog
 
+## [1.253.0] - 2026-12-10
+
+### r317 chatkit 舰队聊天内核单源收归（r267 预设触发器兑现）+resilient 退役落盘收口+声明面补齐
+
+- **feat(chatkit)**: 新模块 `nexus.chatkit`（18 文件 ~1257 行）——统一聊天内核（Handler/Middleware/Store/Transport/EventBus 五扩展点+会话 CRUD+SSE 流式）自 WisePath/challengePlanet/financialKG 三仓 vendor 冻结副本（r267 P0 恢复轮产物，12 天零分叉，除 docstring 仓名外逐字节一致）收归单源。r260 退役 nexus.chat 的普查前提已被 r267 证伪（三仓活 import 26 处，ugrep gitignore 机器陷阱），r267 明文挂触发器「舰队 chat 原语立项时单源收归退役」本轮兑现。守底 35 用例自 8a9cb85^ 恢复（tests/conftest.py 回补 chatkit fixture 段+4 守底测试改 nexus.chatkit 路径）。
+- **feat(chatkit)**: 三仓 `app/chatkit/` 18 文件薄壳化直替（54 文件，每文件 2-3 行显式转发含 `_utcnow` 等下划线名），消费面（16 文件）与测试 patch 面路径保真零改动；三仓全量 pytest 308/230/466 全绿零回归（r267 基线 277/444/211 自然增长对表）。chatkit 语义冻结面维持，现代化仍归各业务线（薄壳=解耦缓冲）。
+- **chore(resilient)［1.250.0 段登记动作的落盘收口］**: `nexus/resilient_llm.py` 本体+`tests/test_resilient_ask_accounting.py`+`tests/test_resilient_stream_guards.py` 实际删除落库（r311 9279c47 提交漏列三删除文件致 HEAD 僵尸：_REEXPORTS/金集/断言跟迁已进而文件本体未删）——全工作区精确名复核现态零业务消费（LifeCompass/goldenFish 命中均为 r311 换核后仓内同名薄壳）。
+- **feat(surface)**: 声明面补齐 4 对（S219 gate 月频例行出土）——nexus.circuit_backpressure（`CircuitBackpressure`/`CircuitBackpressureSkip`，S275 原语 financialKG 薄壳在役消费）+nexus.llm_budget `DEFAULT_TEMPERATURE`（LifeCompass llm_guard 消费）+nexus.service_client `get_service_token`+nexus.discovery `resolve_cached`（moutain 消费）各补 `__all__`。
+- **feat(surface)［chatkit 新面逐符号登记］**: `nexus.chatkit` 包根 11 名（ChatContext/ChatEngine/BaseChatHandler/ChatConversation/LocalChatStore/chat_router/CostMiddleware/HistoryMiddleware/RateLimitMiddleware/SafetyMiddleware/TitleMiddleware）+`nexus.chatkit.middleware` 包根 8 名（ChatMiddleware/BaseChatMiddleware/CostMiddleware/HistoryMiddleware/MemoryMiddleware/RateLimitMiddleware/SafetyMiddleware/TitleMiddleware）+nexus.circuit_backpressure `get_circuit_backpressure`+nexus.discovery（ServiceEndpoint/ServiceRegistry/normalize_name/reset_registry）+nexus.service_client（ServiceClient/get_service_client）；子模块级 `__all__` 18 文件全量落位（薄壳转发面语义）。
+- **feat(surface)［chatkit 子模块级登记］**: events（ChatEventBus/Listener）+models（ChatBase/ChatMessage）+schemas（ConversationCreate/ConversationUpdate/MessageCreate）+transport（ChatTransport/SSETransport）+router（chat_router 与 _conv_out/_msg_out/_encode_cursor/_decode_cursor 下划线名=薄壳转发面）+middleware.cost `_estimate_tokens`+middleware.memory `_GUEST_IDS`——18 子模块 `__all__` 全量落位，三仓薄壳逐名显式转发（54 文件）。
+
 ## [1.250.0] - 2026-12-09
 
 ### r313 websearch 门面深化——content_size 全文开关+score/authority 质量信号契约

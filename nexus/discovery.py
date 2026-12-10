@@ -315,4 +315,4 @@ def reset_registry() -> None:
     global _registry
     _registry = None
 
-__all__ = ["get_registry"]
+__all__ = ["get_registry", "resolve_cached", "reset_registry", "normalize_name", "ServiceEndpoint", "ServiceRegistry"]

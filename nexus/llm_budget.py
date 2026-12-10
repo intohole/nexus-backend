@@ -160,6 +160,7 @@ def canonicalize_task_type(task_type: Optional[str]) -> Optional[str]:
 
 
 __all__ = [
+    "DEFAULT_TEMPERATURE",
     "OutputMode",
     "TaskBudget",
     "PROSE_HINT",

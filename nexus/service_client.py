@@ -176,3 +176,5 @@ def get_service_client() -> ServiceClient:
 
 async def get_service_token() -> str:
     return await get_service_client().get_token()
+
+__all__ = ["ServiceClient", "get_service_client", "get_service_token"]
