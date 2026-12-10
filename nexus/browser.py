@@ -1,10 +1,12 @@
-"""browserHub 客户端薄门面：渲染页证据原语（snapshot/aria/extract），供业务仓复用。
+"""browserHub 客户端薄门面：渲染页证据原语（snapshot/aria/extract/render），供业务仓复用。
 
 r312 重建：r304 曾整模块退役（消费面悬空，xunji evidence_shot 静默失效）——
 按 S269 搜索面重建决策卡同窗薄重建。寻址与鉴权复用 nexus 在役原语（discovery
 注册表 + UC service token），错误契约与 r249 壳同构（BrowserHubError 三字段）。
 storage_state 仅请求级透传（browserhub 服务端零落盘）。
 消费方一行式：rel = (await snapshot(url))["asset_rel"]。
+render 为 r313 补档：r312 重建漏带该方法，arcade asset_gen/smoke_views 两处
+lazy import 断链致生产静默降级（ImportError 被 fail-open 吞）。
 """
 from __future__ import annotations
 
@@ -182,6 +184,32 @@ class BrowserHubClient:
             payload["allow_private"] = allow_private
         return await self._post("/api/browser/v1/extract", payload)
 
+    async def render(
+        self,
+        html: str,
+        *,
+        viewport: Optional[dict[str, int]] = None,
+        page: Optional[int] = None,
+        pages_selector: Optional[str] = None,
+        shot_selector: Optional[str] = None,
+        settle_ms: Optional[int] = None,
+        omit_background: Optional[bool] = None,
+    ) -> dict:
+        payload: dict[str, Any] = {"html": html}
+        if viewport:
+            payload["viewport"] = viewport
+        if page is not None:
+            payload["page"] = page
+        if pages_selector is not None:
+            payload["pages_selector"] = pages_selector
+        if shot_selector is not None:
+            payload["shot_selector"] = shot_selector
+        if settle_ms is not None:
+            payload["settle_ms"] = settle_ms
+        if omit_background is not None:
+            payload["omit_background"] = omit_background
+        return await self._post("/api/browser/v1/render", payload)
+
 
 _client: Optional[BrowserHubClient] = None
 
@@ -205,6 +233,10 @@ async def extract(url: str, **kwargs: Any) -> dict:
     return await get_browser_client().extract(url, **kwargs)
 
 
+async def render(html: str, **kwargs: Any) -> dict:
+    return await get_browser_client().render(html, **kwargs)
+
+
 __all__ = [
     "BrowserHubClient",
     "BrowserHubError",
@@ -213,4 +245,5 @@ __all__ = [
     "snapshot",
     "aria",
     "extract",
+    "render",
 ]

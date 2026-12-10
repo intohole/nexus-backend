@@ -18,6 +18,7 @@ from nexus.browser import (
     extract,
     get_browser_client,
     get_browserhub_base_url,
+    render,
     snapshot,
 )
 
@@ -91,7 +92,47 @@ def test_http_error_wraps_unreachable():
 def test_module_level_aliases():
     assert callable(snapshot)
     assert callable(extract)
+    assert callable(render)
     assert "snapshot" in __import__("nexus.browser", fromlist=["__all__"]).__all__
+    assert "render" in __import__("nexus.browser", fromlist=["__all__"]).__all__
+
+
+def test_render_posts_expected_payload():
+    captured = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["path"] = request.url.path
+        captured["json"] = request.read()
+        return httpx.Response(200, json={"png": "aGk=", "mime": "image/png"})
+
+    html = '<!DOCTYPE html><html><body style="margin:0"><img id="s"></body></html>'
+    resp = asyncio_run(_client_with_transport(handler).render(
+        html, viewport={"width": 512, "height": 512},
+        shot_selector="#s", settle_ms=120, omit_background=True))
+    assert captured["path"] == "/api/browser/v1/render"
+    body = captured["json"].replace(b" ", b"")
+    assert b'"html":"' in body
+    assert b'"viewport":{"width":512,"height":512}' in body
+    assert b'"shot_selector":"#s"' in body
+    assert b'"settle_ms":120' in body
+    assert b'"omit_background":true' in body
+    assert resp["png"] == "aGk="
+
+
+def test_render_omits_unset_optionals():
+    captured = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["json"] = request.read()
+        return httpx.Response(200, json={"png": "aGk="})
+
+    asyncio_run(_client_with_transport(handler).render(
+        "<html><body>x</body></html>", settle_ms=300))
+    body = captured["json"].replace(b" ", b"")
+    assert b"viewport" not in body
+    assert b"shot_selector" not in body
+    assert b"omit_background" not in body
+    assert b'"settle_ms":300' in body
 
 
 def asyncio_run(coro):
