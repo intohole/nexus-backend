@@ -2,6 +2,13 @@
 
 # Changelog
 
+## [1.254.0] - 2026-12-11
+
+### r323 browserHub 链路健康刀——薄门面 render 补档+钉版随版
+
+- **feat(browser)**: `nexus.browser` 补 `render` 方法（`BrowserHubClient.render`+模块级 `render`+`__all__` 补名）——r312 重建按「搜索面」决策只带回 snapshot/aria/extract 三方法，漏带 render 的在册消费方 arcade 两处函数内 lazy import（`arcade_app/infra/asset_gen.py:66` SVG 栅格化+`arcade_app/services/smoke_views.py:145` 封面合成），生产 nexus ≥1.250.0 上调用时 ImportError 被 fail-open 吞成静默降级（栅格化回落 Seedream/封面回落空，零报错）。服务端 render 端点在役（browserhub v1.py），本补档恢复消费链，arcade 仓零改动。契约测试 +3（payload 全字段/可选键省略/module alias）。
+- **chore(deps)**: ironman-llm 钉版 0.69.0→0.70.0 对齐平台规范（0.70.0 已发版在产实锚）。
+
 ## [1.253.0] - 2026-12-10
 
 ### r317 chatkit 舰队聊天内核单源收归（r267 预设触发器兑现）+resilient 退役落盘收口+声明面补齐
