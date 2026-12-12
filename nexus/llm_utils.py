@@ -1,7 +1,7 @@
-"""LLM 通用工具：超时/可重试判定、重试等待解析与元叙述判定。
+"""LLM 通用工具：超时/可重试判定、重试等待解析与元叙述判定.
 
-JSON 提取解析族已拆至 nexus.llm_json（本文件超限拆分）；同名符号在此
-re-export 保持新旧导入路径等价（业务仓直引 nexus.llm_utils 不受影响）。
+职责边界：本件持重试与等待解析原语；JSON 提取解析族单源在 nexus.llm_json
+（同名符号在此 re-export 保持新旧导入路径等价，业务仓直引不受影响）。
 """
 from __future__ import annotations
 
