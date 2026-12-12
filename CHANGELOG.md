@@ -2,6 +2,13 @@
 
 # Changelog
 
+## [1.257.0] - 2026-12-13
+
+### S287 计量心跳读数原语——usage_heartbeat 双时区显式（r31 时区误诊防复发）
+
+- **feat(usage_ledger)**: `usage_heartbeat(get_session, *, minutes=60)` 计量心跳读数——各 caller 最近落账时间戳（UTC+北京双时区显式输出）+N 分钟窗笔数+stale_minutes；判例固化：usage_ledger.created_at 为 UTC naive（TimeUtils.now_utc 写入），业务日志为 UTC+8，直接对比必差 8 小时（financialKG r31 据此误诊「落账静默停摆 11h P1」，S287 考古定谳=落账链全程健康，调用与落账同毫秒对账）。读面 raise 由调用方决策降级（首消费=financialKG probe /api/_internal/usage-heartbeat）。
+- **tests**: test_usage_heartbeat.py 3 用例（fresh/stale caller 分型+空账本+非法窗参数）。
+
 ## [1.255.0] - 2026-12-12
 
 ### r328 代码质量业界对标——llm 横切装配单源化+质量读数仪表盘

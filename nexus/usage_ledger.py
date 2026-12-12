@@ -248,6 +248,54 @@ async def usage_day(
     return await _run(get_session, _read) or {}
 
 
+async def usage_heartbeat(get_session: SessionSource, *, minutes: int = 60) -> dict:
+    """计量心跳读数：各 caller 最近落账时间戳 + N 分钟窗笔数。
+
+    时间戳口径判例（S287）：usage_ledger.created_at 为 UTC naive（TimeUtils.now_utc
+    写入），业务日志多为本地（UTC+8）——直接拿表值与日志时间对比必差 8 小时
+    （financialKG r31 误诊停摆 11h 的真凶）。本读数显式双时区输出（now_utc/
+    now_cn + 逐 caller stale_minutes）防复发；读面 raise，由调用方决策降级。
+    """
+    if minutes <= 0:
+        raise ValueError(f"minutes must be positive, got {minutes}")
+    now_utc = TimeUtils.now_utc().replace(tzinfo=None)
+    window_start = now_utc - timedelta(minutes=minutes)
+
+    async def _read(session: AsyncSession) -> dict:
+        rows = (await session.execute(
+            select(UsageLedgerRow.caller,
+                   func.max(UsageLedgerRow.created_at),
+                   func.count(UsageLedgerRow.id).filter(
+                       UsageLedgerRow.created_at >= window_start),
+                   ).group_by(UsageLedgerRow.caller)
+        )).all()
+        callers = []
+        for caller, last_utc, recent in rows:
+            stale_minutes = None
+            last_cn = None
+            if last_utc is not None:
+                delta = now_utc - last_utc
+                stale_minutes = round(delta.total_seconds() / 60, 1)
+                last_cn = TimeUtils.format(TimeUtils.to_cn(last_utc.replace(tzinfo=TimeUtils.UTC_TZ)))
+            callers.append({
+                "caller": str(caller),
+                "recent_calls": int(recent or 0),
+                "stale_minutes": stale_minutes,
+                "last_created_at_utc": last_utc.isoformat() if last_utc else None,
+                "last_created_at_cn": last_cn,
+            })
+        callers.sort(key=lambda r: r["stale_minutes"] is None, )
+        return {
+            "window_minutes": minutes,
+            "now_utc": now_utc.isoformat(),
+            "now_cn": TimeUtils.format(TimeUtils.to_cn(now_utc.replace(tzinfo=TimeUtils.UTC_TZ))),
+            "now_utc_obj": now_utc.replace(tzinfo=TimeUtils.UTC_TZ),
+            "callers": callers,
+        }
+
+    return await _run(get_session, _read) or {}
+
+
 async def usage_summary(
     get_session: SessionSource,
     *,
@@ -298,4 +346,4 @@ async def usage_summary(
 
     return await _run(get_session, _read) or []
 
-__all__ = ["SessionSource", "UsageLedgerRow", "record_usage", "record_usage_bills", "record_usage_error", "usage_day"]
+__all__ = ["SessionSource", "UsageLedgerRow", "record_usage", "record_usage_bills", "record_usage_error", "usage_day", "usage_heartbeat"]
