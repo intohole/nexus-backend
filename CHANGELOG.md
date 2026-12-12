@@ -2,6 +2,14 @@
 
 # Changelog
 
+## [1.255.0] - 2026-12-12
+
+### r328 代码质量业界对标——llm 横切装配单源化+质量读数仪表盘
+
+- **refactor(llm)**: 新模块 `nexus.llm_runtime`（LLM 横切装配单源）——core/probes/stream 三链共用横切原语（计费 llm_meter/熔断 circuit_breaker/积分 credits/预算 llm_budget/档位 llm_config/报文 llm_helpers/遥测 llm_metrics/重试 llm_utils）此前由三链各自拉线（llm_core/llm_probes/llm_stream 同组 import×3，新横切原语接入须改三处），收敛为单源聚合门面（业界对标 httpx `_api.py` 薄聚合形态，深研底稿 middleware_research_2026-12-12 S5：starlette Middleware 容器组合/tenacity 策略正交）；纯 import 等价重构零行为变更，消费方命名空间 from-import 绑定保持（tests monkeypatch `nexus.llm_probes._preflight` 等 8 处 patch 面零改），单链专属件（run_guarded/PromptCache/resolve_namespace/record_llm_outcome/stream_chunks）留原链。
+- **feat(surface)［llm_runtime 新面登记］**: `nexus.llm_runtime` 20 名（OutputMode/apply_output_discipline/canonicalize_task_type/charge/configure_ironman/convert_messages/credits_gateway_handled/effective_retries/extract_content/get_llm_circuit/get_logger/get_request_id/llm_provider_key/llm_telemetry/meter/preflight/record_usage/resolve_app_name/resolve_effective_budget/with_llm_retry）。
+- **chore(quality)**: 根仓 `scripts/audit_quality_metrics.py` 质量读数仪表盘（prove-red 已证：机械拆分自陈探针注入 exit 1）+基线冻结 232 文件/33300 行/mechanical=2（llm_meter.py:1+llm_utils.py:3 存量自陈）——标尺七条与四维差距定谳见 middleware r328 台账。
+
 ## [1.254.0] - 2026-12-11
 
 ### r323 browserHub 链路健康刀——薄门面 render 补档+钉版随版
