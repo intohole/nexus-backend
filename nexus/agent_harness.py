@@ -207,6 +207,9 @@ class AgentHarness(KernelHarness):
         )
 
     # ---- spawn 兼容缝（r259 形态：旗读缝在 nexus，kernel 收显式参数）----
+    # S284：approver 形参纯透传（kernel r329 spawn 链已贯通+构造期 fail-closed 执法
+    # ——require_approval 经 config_overrides 进 AgentConfig，approver 经形参进构造，
+    # 缺一即 ConfigError，nexus 缝零复刻零注入）。
 
     async def spawn_chat(
         self,
@@ -216,6 +219,7 @@ class AgentHarness(KernelHarness):
         inject_memory: bool | None = None,
         hooks: Sequence[object] | None = None,
         config_overrides: Mapping[str, object] | None = None,
+        approver: object | None = None,
     ):
         return await super().spawn_chat(
             name=name,
@@ -224,6 +228,7 @@ class AgentHarness(KernelHarness):
             inject_memory=self.memory_injection_enabled() if inject_memory is None else inject_memory,
             hooks=hooks,
             config_overrides=config_overrides,
+            approver=approver,
         )
 
     async def spawn_react(
@@ -237,6 +242,7 @@ class AgentHarness(KernelHarness):
         hooks: Sequence[object] | None = None,
         config_overrides: Mapping[str, object] | None = None,
         delegate_workers: "Mapping[str, SubAgent] | None" = None,
+        approver: object | None = None,
     ):
         return await super().spawn_react(
             name=name,
@@ -248,6 +254,7 @@ class AgentHarness(KernelHarness):
             hooks=hooks,
             config_overrides=config_overrides,
             delegate_workers=delegate_workers,
+            approver=approver,
         )
 
     async def spawn_super(
@@ -258,6 +265,7 @@ class AgentHarness(KernelHarness):
         inject_memory: bool | None = None,
         hooks: Sequence[object] | None = None,
         config_overrides: Mapping[str, object] | None = None,
+        approver: object | None = None,
     ):
         return await super().spawn_super(
             name=name,
@@ -266,6 +274,7 @@ class AgentHarness(KernelHarness):
             inject_memory=self.memory_injection_enabled() if inject_memory is None else inject_memory,
             hooks=hooks,
             config_overrides=config_overrides,
+            approver=approver,
         )
 
     async def _build_spawn_prompt(self, extra_sections: Sequence[PromptSection] = ()) -> str:
