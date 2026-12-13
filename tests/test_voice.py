@@ -60,3 +60,27 @@ def test_register_adds_route():
     app = FastAPI()
     register_voice_endpoints(app)
     assert any(getattr(r, "path", "") == "/api/v1/voice/transcribe" for r in app.router.routes)
+
+
+def test_register_default_anonymous_compatible():
+    from fastapi import FastAPI
+
+    app = FastAPI()
+    register_voice_endpoints(app)
+    route = next(r for r in app.router.routes if getattr(r, "path", "") == "/api/v1/voice/transcribe")
+    assert not route.dependencies
+
+
+def test_register_auth_dependency_guards_endpoint():
+    from fastapi import Depends, FastAPI, HTTPException
+    from fastapi.testclient import TestClient
+
+    async def _deny(user_id: str = Depends(lambda: "deny")) -> None:
+        raise HTTPException(status_code=401, detail="unauthorized")
+
+    app = FastAPI()
+    register_voice_endpoints(app, auth_dependency=_deny)
+    route = next(r for r in app.router.routes if getattr(r, "path", "") == "/api/v1/voice/transcribe")
+    assert route.dependencies
+    resp = TestClient(app).post("/api/v1/voice/transcribe", files={"file": ("a.wav", b"x")})
+    assert resp.status_code == 401

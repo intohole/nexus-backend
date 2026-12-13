@@ -6,8 +6,9 @@
 from __future__ import annotations
 
 import base64
+from collections.abc import Callable
 
-from fastapi import FastAPI, UploadFile
+from fastapi import Depends, FastAPI, UploadFile
 
 from nexus.logging import get_logger
 
@@ -41,10 +42,14 @@ async def _transcribe_upload(file: UploadFile) -> dict[str, object]:
     return {"success": True, "text": text, "duration": int(result.get("duration") or 0)}
 
 
-def register_voice_endpoints(app: FastAPI, prefix: str = "/api/v1") -> None:
+def register_voice_endpoints(
+    app: FastAPI, prefix: str = "/api/v1", auth_dependency: Callable[[], object] | None = None
+) -> None:
     """注册 POST {prefix}/voice/transcribe（multipart 上传 file 字段）。
 
-    依赖 python-multipart，缺失时跳过注册并告警，不阻断应用启动。
+    auth_dependency 传必验鉴权依赖（如 get_current_user_id）时端点仅登录可用；
+    默认 None 保持匿名放行，向后兼容既有装配。依赖 python-multipart，
+    缺失时跳过注册并告警，不阻断应用启动。
     """
     for name in ("multipart", "python_multipart"):
         try:
@@ -56,7 +61,9 @@ def register_voice_endpoints(app: FastAPI, prefix: str = "/api/v1") -> None:
         logger.warning("python-multipart 未安装，voice/transcribe 未注册（pip install python-multipart）")
         return
 
-    @app.post(f"{prefix}/voice/transcribe")
+    dependencies = [Depends(auth_dependency)] if auth_dependency else []
+
+    @app.post(f"{prefix}/voice/transcribe", dependencies=dependencies)
     async def voice_transcribe(file: UploadFile) -> dict[str, object]:
         return await _transcribe_upload(file)
 
