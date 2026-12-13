@@ -2,6 +2,12 @@
 
 # Changelog
 
+## [1.259.0] - 2026-12-14
+
+### 钉版随升 ironman-llm 0.75.0（r289 控制面一等 API+BudgetEnforcer 装配缝）
+
+- **chore(deps)**: `ironman-llm==0.74.0`→`0.75.0`（ironman 0.75.0：RunControl pause/resume/cancel 一等原语+ReActAgent 步边界锚点（stop_reason="aborted" 预留位首兑现）+BudgetedExecutor 实例级预算闸装配缝（pre-check only·check-only 防双轨双记）——r332 控制面缺口 TOP5 ①②直承；本仓零 API 破坏面=纯钉版随升）。
+
 ## [1.258.0] - 2026-12-14
 
 ### untrusted 原语真身平移 ironman（r332 刀1 配套·AG5 兑现）
