@@ -42,7 +42,6 @@ DEFAULT_TEMPERATURE: float = float(
 TASK_BUDGETS: dict[str, TaskBudget] = {
     "chat": TaskBudget(max_tokens=512, output_mode=OutputMode.CONCISE, thinking=False),
     "assistant": TaskBudget(max_tokens=512, output_mode=OutputMode.CONCISE, thinking=False),
-    "goodbye": TaskBudget(max_tokens=128, output_mode=OutputMode.CONCISE, thinking=False),
     "extract": TaskBudget(max_tokens=300, temperature=0.2, output_mode=OutputMode.JSON, thinking=False),
     "extraction": TaskBudget(max_tokens=3000, temperature=0.2, output_mode=OutputMode.JSON, thinking=False),
     "classify": TaskBudget(max_tokens=200, temperature=0.2, output_mode=OutputMode.JSON, thinking=False),

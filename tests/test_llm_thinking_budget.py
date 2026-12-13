@@ -31,7 +31,7 @@ def test_evaluation_tier_cap_covers_judge_verdicts():
 
 
 def test_thinking_off_tiers_resolve_false():
-    for task in ("chat", "assistant", "goodbye", "extract", "classify", "intent",
+    for task in ("chat", "assistant", "extract", "classify", "intent",
                  "summarize", "analyze", "evaluation", "code", "research", "ppt"):
         *_, thinking, thinking_budget = resolve_effective_budget(task, None, 0.7, None)
         assert thinking is False, task
