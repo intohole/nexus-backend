@@ -384,3 +384,46 @@ async def test_recorded_asr_stream_replay_drives_turns(monkeypatch) -> None:
     assert handler.turns == ["我叫张三，做了五年后端", "负责过电商中台"]
     assert handler.metrics_events and handler.metrics_events[0]["first_audio_ms"] is None
     assert session._meter.asr_bytes == 320
+
+
+@pytest.mark.asyncio
+async def test_turn_extras_piggyback_on_turn_end(monkeypatch) -> None:
+    class ExtrasHandler(EchoHandler):
+        def get_turn_extras(self, ctx: dict) -> dict:
+            return {"phase": "project", "turn_no": 2}
+
+    monkeypatch.setattr("nexus.voice_session.TtsLink", FakeTtsLink)
+    ws = FakeWebSocket()
+    session = _session(ws, ExtrasHandler())
+    await session._on_direct_text("你好，请介绍一下你自己。")
+    await session._turn_task
+    turn_end = [f for f in ws.sent if f.get("type") == "turn_end"][-1]
+    assert turn_end["phase"] == "project"
+    assert turn_end["turn_no"] == 2
+
+
+@pytest.mark.asyncio
+async def test_turn_extras_absent_keeps_payload_clean(monkeypatch) -> None:
+    monkeypatch.setattr("nexus.voice_session.TtsLink", FakeTtsLink)
+    ws = FakeWebSocket()
+    session = _session(ws, EchoHandler())
+    await session._on_direct_text("你好，请介绍一下你自己。")
+    await session._turn_task
+    turn_end = [f for f in ws.sent if f.get("type") == "turn_end"][-1]
+    assert "phase" not in turn_end
+    assert set(turn_end.keys()) == {"type", "user", "reply", "first_audio_ms", "llm_ttft_ms"}
+
+
+@pytest.mark.asyncio
+async def test_turn_extras_broken_handler_fail_open(monkeypatch) -> None:
+    class BrokenExtrasHandler(EchoHandler):
+        def get_turn_extras(self, ctx: dict) -> dict:
+            raise RuntimeError("boom")
+
+    monkeypatch.setattr("nexus.voice_session.TtsLink", FakeTtsLink)
+    ws = FakeWebSocket()
+    session = _session(ws, BrokenExtrasHandler())
+    await session._on_direct_text("你好，请介绍一下你自己。")
+    await session._turn_task
+    turn_end = [f for f in ws.sent if f.get("type") == "turn_end"][-1]
+    assert "phase" not in turn_end

@@ -39,6 +39,7 @@ _HEARTBEAT_S = 15.0
 
 class VoiceTurnHandler(Protocol):
     async def reply(self, user_text: str, ctx: dict) -> AsyncIterator[str]: ...
+    def get_turn_extras(self, ctx: dict) -> dict: ...
 
 
 @dataclass
@@ -266,6 +267,7 @@ class _RealtimeSession(_RealtimeAsrMixin, _RealtimeTtsMixin):
             await self._send({
                 "type": "turn_end", "user": user_text, "reply": reply_text,
                 "failed": True, "first_audio_ms": self._first_audio_ms,
+                **self._turn_extras(),
             })
             await self._notify_turn_interrupted(user_text, reply_text)
             self._turn_user_text = None
@@ -277,6 +279,17 @@ class _RealtimeSession(_RealtimeAsrMixin, _RealtimeTtsMixin):
                 await tts.close()
             if not self._closed:
                 self._tts.schedule_warm()
+
+    def _turn_extras(self) -> dict:
+        hook = getattr(self._handler, "get_turn_extras", None)
+        if hook is None:
+            return {}
+        try:
+            extras = hook(dict(self._ctx))
+        except Exception as e:
+            logger.warning("handler get_turn_extras failed: %s", e)
+            return {}
+        return extras if isinstance(extras, dict) else {}
 
     async def _complete_turn(self, user_text: str, reply_text: str) -> None:
         metrics = collect_turn_metrics(self, reply_text)
@@ -295,6 +308,7 @@ class _RealtimeSession(_RealtimeAsrMixin, _RealtimeTtsMixin):
         await self._send({
             "type": "turn_end", "user": user_text, "reply": reply_text,
             "first_audio_ms": self._first_audio_ms, "llm_ttft_ms": self._llm_ttft_ms,
+            **self._turn_extras(),
         })
         self._log_latency(reply_text)
         self._turn_user_text = None
@@ -325,7 +339,7 @@ class _RealtimeSession(_RealtimeAsrMixin, _RealtimeTtsMixin):
             self._turn_user_text = None
             self._turn_reply_parts = None
             if notify:
-                await self._send({"type": "interrupted"})
+                await self._send({"type": "interrupted", **self._turn_extras()})
             await self._notify_turn_interrupted(user_text, partial)
         self._turn_task = None
 
