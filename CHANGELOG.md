@@ -2,6 +2,12 @@
 
 # Changelog
 
+## [1.258.0] - 2026-12-14
+
+### untrusted 原语真身平移 ironman（r332 刀1 配套·AG5 兑现）
+
+- **refactor(untrusted)**: `nexus/untrusted.py` 改为兼容壳——真身平移 `ironman/untrusted.py`（r332，agent loop 回注面在 ironman 侧消费 wrap 段，依赖方向 nexus→ironman 正位）；三符号旧导入路径零断链（现役消费=nexus/web_extract.py）。**钉版随升 ironman-llm==0.74.0**（on_after_tool 锚点+BaseTool.untrusted_output 声明位+census 三计数）。
+
 ## [1.257.0] - 2026-12-13
 
 ### S287 计量心跳读数原语——usage_heartbeat 双时区显式（r31 时区误诊防复发）
