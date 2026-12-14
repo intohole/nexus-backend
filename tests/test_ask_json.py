@@ -319,3 +319,30 @@ async def test_validator_none_keeps_raw_semantics():
     llm = FakeLLM([json.dumps({"a": 1})])
     result = await ask_json(llm, "p", system="s", validator=None)
     assert result == {"a": 1}
+
+
+@pytest.mark.anyio
+async def test_retry_temperature_applied_only_on_retries():
+    llm = FakeLLM(["garbage", json.dumps({"a": 1})], fail_kwargs={"no_cache"})
+    result = await ask_json(llm, "p", system="s", temperature=0.7, retry_temperature=0.0)
+    assert result == {"a": 1}
+    assert len(llm.calls) == 2
+    assert llm.calls[0]["temperature"] == 0.7
+    assert llm.calls[1]["temperature"] == 0.0
+
+
+@pytest.mark.anyio
+async def test_retry_temperature_none_keeps_temperature_unchanged():
+    llm = FakeLLM(["garbage", json.dumps({"a": 1})], fail_kwargs={"no_cache"})
+    result = await ask_json(llm, "p", system="s", temperature=0.7)
+    assert result == {"a": 1}
+    assert llm.calls[0]["temperature"] == 0.7
+    assert llm.calls[1]["temperature"] == 0.7
+
+
+@pytest.mark.anyio
+async def test_retry_temperature_single_attempt_never_cooled():
+    llm = FakeLLM([json.dumps({"a": 1})])
+    result = await ask_json(llm, "p", system="s", temperature=0.7, retry_temperature=0.0, attempts=1)
+    assert result == {"a": 1}
+    assert llm.calls[0]["temperature"] == 0.7

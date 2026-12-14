@@ -244,6 +244,7 @@ async def ask_json(
     attempts: int = 2,
     collect_usage: bool = False,
     validator: Optional[Callable[[object], object]] = None,
+    retry_temperature: Optional[float] = None,
     **ask_kwargs: object,
 ) -> Optional[object] | tuple[Optional[object], dict[str, object]]:
     """结构化 ask 组合原语：ask → 解析 → 形状 gate → 语义校验 → 失败有界重试（绕缓存自愈）。
@@ -267,6 +268,10 @@ async def ask_json(
     validator 返回值成为 ask_json 返回值（校验+规整合一，如 pydantic 构造
     ``validator=lambda p: Model(**p)``）。默认 None=行为与无钩子完全一致。
 
+    retry_temperature（S296）：attempt>0 时覆盖 temperature（重试降温求稳定
+    输出，语义契约失败常见于高温度随机性）。默认 None=重试沿用原 temperature，
+    行为与既有调用面完全一致。
+
     Args:
         llm: 提供 ``ask(prompt, system=..., **kwargs)`` 的服务实例
             （nexus get_llm_service() 形态）。
@@ -276,6 +281,7 @@ async def ask_json(
         collect_usage: True=返回 (数据, usage) 二元组，False=仅数据（默认）。
         validator: 可选语义校验钩子（gate 之后调用）；入参 gated 产出，返回
             最终产出（可转换形态），抛异常=校验失败（消息回喂重试）。
+        retry_temperature: 可选重试档温度（仅 attempt>0 生效·首试永不降温）。
         ask_kwargs: 透传 llm.ask（temperature/max_tokens/task_type/timeout 等）。
     """
     total = max(1, attempts)
@@ -286,6 +292,8 @@ async def ask_json(
         kwargs = dict(ask_kwargs)
         if attempt > 0:
             kwargs.setdefault("no_cache", True)
+            if retry_temperature is not None:
+                kwargs["temperature"] = retry_temperature
         if collect_usage:
             kwargs["_want_usage"] = True
         raw = await llm.ask(current_prompt, system=system, **kwargs)  # type: ignore[attr-defined]

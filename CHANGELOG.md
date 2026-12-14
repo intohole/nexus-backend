@@ -2,6 +2,13 @@
 
 # Changelog
 
+## [1.266.0] - 2026-12-15
+
+### validator 消费面扩容（S296·重试环 D3 普查收官段）
+
+- **feat(llm)［ask_json retry_temperature］**: `ask_json` 新增可选 `retry_temperature` 参数（仅 attempt>0 生效的重试档温度·首试永不降温）——语义契约失败常见于高温度随机性，重试降温求稳定输出。默认 None=重试沿用原 temperature，既有全舰队调用面零行为变化。validator 消费面扩容配套：LifeCompass `call_verified`（app/infra/llm_verified.py）全链收编本原语（pydantic ValidationError 精简 detail 回喂+温度降档+no_cache 自愈单源化），旧外层 attempt 环×strict_extract 双层叠算退役（最坏 wire 12→8·传输重试上收 llm.ask 内建 max_retries=3）。
+- 守底：tests/test_ask_json.py +3（重试档生效/默认 None 温度不变/单次永不降温）=30 绿；消费仓区分性守底 5 例（回喂带 no_cache+全败 None+传输异常兜底+单次成功+纪律拼接）。
+
 ## [1.265.0] - 2026-12-15
 
 ### 原语演进双刀（S295·直替主轴演进增量段）
