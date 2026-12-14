@@ -78,6 +78,11 @@ class ChromaSDK(BaseAsyncClient):
         detail = str(result.get("detail", "")).lower()
         return "http 404" in detail or "not found" in detail or "does not exist" in detail
 
+    @staticmethod
+    def is_already_exists(result: dict[str, object]) -> bool:
+        detail = str(result.get("detail", "")).lower()
+        return "already exists" in detail or "already exist" in detail
+
     async def ensure_collection(
         self,
         name: str,
@@ -85,7 +90,10 @@ class ChromaSDK(BaseAsyncClient):
     ) -> dict[str, object]:
         result = await self.get_collection(name)
         if isinstance(result, dict) and self.is_not_found(result):
-            return await self.create_collection(name, metadata)
+            created = await self.create_collection(name, metadata)
+            if isinstance(created, dict) and self.is_already_exists(created):
+                return await self.get_collection(name)
+            return created
         return result
 
     async def delete_collection(self, name: str) -> dict[str, object]:
