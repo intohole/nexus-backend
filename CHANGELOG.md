@@ -2,6 +2,16 @@
 
 # Changelog
 
+## [1.260.0] - 2026-12-14
+
+### middleware_base 正名 middleware_core+门面补 TokenCache（r338·r328 遗留#1 直兑）
+
+- **refactor(middleware)**: `nexus/middleware_base.py` 改名 `nexus/middleware_core.py`（名实对齐：base 暗示基类实为核心集合件，对齐 llm_core 命名系）；旧路径留逐名显式转发薄壳（退役触发器=三业务仓换核确认后下轮退役）。
+- **feat(surface)［middleware_core 声明面补齐登记］**: `nexus.middleware_core` 8 名（REQUEST_ID_HEADER/LoggingMiddleware/NotFoundCheckMiddleware/RequestIdMiddleware/SecurityHeadersMiddleware/StaticAssetsCacheMiddleware/TokenCache/setup_cors——原 `__all__` 仅 TokenCache 1 名，7 名事实公开面补声明）。
+- **feat(surface)［middleware_base 薄壳声明面登记］**: `nexus.middleware_base` 8 名（REQUEST_ID_HEADER/LoggingMiddleware/NotFoundCheckMiddleware/RequestIdMiddleware/SecurityHeadersMiddleware/StaticAssetsCacheMiddleware/TokenCache/setup_cors——兼容壳逐名显式转发）。
+- **feat(middleware)**: 公开门面 `nexus.middleware` 补 `TokenCache` 导出（真实跨仓需求在案=miniDeploy verify 缓存）+包根 `_REEXPORTS` 对称导出；仓内消费（fastapi_setup/middleware_auth/auth）换核 middleware_core；仓内 tests 消费面（test_trace_propagation import+MW_CLASSES 路径串）同步换核——薄壳退役零残雷。
+- **feat(usage_ledger)**: `ensure_usage_ledger` 补 `__all__` 声明（promptGenius 真实消费在案，s219 gate 新增漂移 1 对 declare 清偿）。
+
 ## [1.259.2] - 2026-12-14
 
 ### 钉版随升 ironman-llm 0.75.2（r290 观测读数链贯通·census 断链修复+rollup 出口）

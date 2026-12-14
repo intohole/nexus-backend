@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from nexus.logging import get_logger
-from nexus.middleware_base import TokenCache
+from nexus.middleware_core import TokenCache
 from nexus.utils.net import get_client_ip
 
 DEFAULT_WHITELIST_PATHS: Tuple[str, ...] = (

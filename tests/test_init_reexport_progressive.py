@@ -1,4 +1,4 @@
-"""A 刀守底（方案一第 3 条）：映射金集 prove-red + 164 名可解析冒烟 + 环序独立性抽验。"""
+"""A 刀守底（方案一第 3 条）：映射金集 prove-red + 165 名可解析冒烟 + 环序独立性抽验。"""
 import importlib
 import os
 import pathlib
@@ -57,6 +57,7 @@ _GOLDEN = frozenset((
     "StatelessRepository",
     "StaticAssetsCacheMiddleware",
     "SyncTTLCache",
+    "TokenCache",
     "TRACE_HEADER",
     "TTSStreamSession",
     "TimeUtils",
@@ -190,7 +191,7 @@ _GOLDEN = frozenset((
 ))
 
 
-def test_mapping_covers_golden_164() -> None:
+def test_mapping_covers_golden_165() -> None:
     added = sorted(set(nexus.__all__) - _GOLDEN)
     removed = sorted(_GOLDEN - set(nexus.__all__))
     assert not added and not removed, (
@@ -198,7 +199,7 @@ def test_mapping_covers_golden_164() -> None:
     )
 
 
-def test_all_164_names_resolve_to_source_identity() -> None:
+def test_all_165_names_resolve_to_source_identity() -> None:
     from nexus import _REEXPORTS
 
     for name, where in _REEXPORTS.items():

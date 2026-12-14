@@ -135,6 +135,7 @@ _REEXPORTS: dict[str, str] = {
     "RequestIdMiddleware": "nexus.middleware",
     "ServiceAuthMiddleware": "nexus.middleware",
     "StaticAssetsCacheMiddleware": "nexus.middleware",
+    "TokenCache": "nexus.middleware",
     "setup_cors": "nexus.middleware",
     "setup_exception_handlers": "nexus.middleware",
     "org_visibility": "nexus.org",

@@ -11,7 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from nexus.config import NexusConfig, get_settings
 from nexus.context import set_request_context
 from nexus.logging import get_logger
-from nexus.middleware_base import TokenCache
+from nexus.middleware_core import TokenCache
 from nexus.uc_sdk_helper import set_auth_injector as _set_uc_auth_injector
 from nexus.user_display import resolve_display_name
 

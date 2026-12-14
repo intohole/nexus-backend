@@ -33,7 +33,7 @@ class TestTracePrimitive:
         assert ensure_request_id() == "fixed-rid-1"
 
     def test_header_name_matches_inbound_middleware(self):
-        from nexus.middleware_base import REQUEST_ID_HEADER
+        from nexus.middleware_core import REQUEST_ID_HEADER
 
         assert TRACE_HEADER == REQUEST_ID_HEADER == "X-Request-ID"
 

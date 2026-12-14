@@ -16,9 +16,9 @@ from nexus.config import get_settings
 from nexus.fastapi_setup import create_app, setup_middleware
 
 MW_CLASSES = {
-    "RequestIdMiddleware": "nexus.middleware_base.RequestIdMiddleware",
-    "LoggingMiddleware": "nexus.middleware_base.LoggingMiddleware",
-    "StaticAssetsCacheMiddleware": "nexus.middleware_base.StaticAssetsCacheMiddleware",
+    "RequestIdMiddleware": "nexus.middleware_core.RequestIdMiddleware",
+    "LoggingMiddleware": "nexus.middleware_core.LoggingMiddleware",
+    "StaticAssetsCacheMiddleware": "nexus.middleware_core.StaticAssetsCacheMiddleware",
     "ErrorHandlerMiddleware": "nexus.middleware_exception.ErrorHandlerMiddleware",
 }
 

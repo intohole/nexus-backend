@@ -1,10 +1,11 @@
 """中间件统一出口：日志/请求 ID/安全头/缓存/认证/启动页等聚合导出。"""
-from nexus.middleware_base import (
+from nexus.middleware_core import (
     LoggingMiddleware,
     NotFoundCheckMiddleware,
     RequestIdMiddleware,
     SecurityHeadersMiddleware,
     StaticAssetsCacheMiddleware,
+    TokenCache,
     setup_cors,
 )
 from nexus.middleware_splash import LoadingSplashMiddleware
@@ -26,6 +27,7 @@ __all__ = [
     "SecurityHeadersMiddleware",
     "NotFoundCheckMiddleware",
     "StaticAssetsCacheMiddleware",
+    "TokenCache",
     "LoadingSplashMiddleware",
     "ErrorHandlerMiddleware",
     "ServiceAuthMiddleware",

@@ -27,7 +27,7 @@ from nexus.middleware import (
     RequestIdMiddleware,
     setup_cors,
 )
-from nexus.middleware_base import SecurityHeadersMiddleware
+from nexus.middleware_core import SecurityHeadersMiddleware
 from nexus.rate_limit import RateLimitMiddleware
 from nexus.stack_registry import (
     MountContext,
