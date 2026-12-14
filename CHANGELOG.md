@@ -2,6 +2,13 @@
 
 # Changelog
 
+## [1.263.0] - 2026-12-14
+
+### 公开面补齐（r342·r340 直替欠账矩阵首批清偿前置）
+
+- **feat(surface)［discovery 新面登记］**: `nexus.discovery.__all__` 补 `resolve_service`（async 一行式解析：注册表→defaults 引导兜底；r340 勘察即推荐 P0 直替通道，本体早已在位仅缺声明面，业务仓 async 上下文直替全舰队服务地址写死 IP 的标准入口）。
+- **feat(surface)［defaults 新面登记］**: `nexus.defaults.__all__` 补 `DEFAULT_MINIDEPLOY_BASE_URL`（miniDeploy master 基址单源常量，`http://10.100.0.1:8900`；业务仓手搓同值常量的单源化通道）。
+
 ## [1.262.0] - 2026-12-14
 
 ### 时效签名 token+键控锁双原语收归（r340）

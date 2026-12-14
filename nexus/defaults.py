@@ -17,4 +17,4 @@ BOOTSTRAP_SERVICE_URLS: dict[str, str] = {
     "wanxiang": "http://10.100.0.4:8001",
 }
 
-__all__ = ["BOOTSTRAP_SERVICE_URLS"]
+__all__ = ["BOOTSTRAP_SERVICE_URLS", "DEFAULT_MINIDEPLOY_BASE_URL"]
