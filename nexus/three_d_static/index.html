@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>三维工坊 · 一句话生成 3D</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<script src="https://songguokr.com/nexus-ui/v2.124.1/js/nexus-theme-init.js" crossorigin="anonymous" integrity="sha384-bsw7YLBKGbupzfFGLr506Y8nbpWN9kOUhcf0LJ3Lnjki9gUM4AsgCXRsdBQIQCHo" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://songguokr.com/nexus-ui/v2.127.0/css/nexus-all.css" crossorigin="anonymous" integrity="sha384-kgY2VzQkYjxdnzK3eJ/2YCRXtlfPBlt5laipAuaTjgLL58pvHO05Bk+pfiFtdQ+g" crossorigin="anonymous">
+<script src="https://songguokr.com/nexus-ui/v2.127.0/js/nexus-theme-init.js" crossorigin="anonymous" integrity="sha384-bsw7YLBKGbupzfFGLr506Y8nbpWN9kOUhcf0LJ3Lnjki9gUM4AsgCXRsdBQIQCHo" crossorigin="anonymous"></script>
 <style>
 :root { --bg:#f6f7fb; --card:#fff; --ink:#1c2333; --muted:#68718a; --line:#e3e6ef; --accent:#4f6ef7; --ok:#1a9a6c; --warn:#c77b2e; }
 * { box-sizing:border-box; margin:0; padding:0; }
@@ -22,21 +23,14 @@ body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; bac
 .td-btn { border:none; background:var(--accent); color:#fff; font-size:15px; padding:10px 26px; border-radius:10px; cursor:pointer; }
 .td-btn:disabled { opacity:.5; cursor:default; }
 .td-btn.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent); padding:7px 16px; font-size:13px; }
-.td-chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
-.td-chip { font-size:12.5px; color:var(--muted); background:var(--bg); border:1px solid var(--line); border-radius:999px; padding:5px 12px; cursor:pointer; }
-.td-chip:hover { color:var(--accent); border-color:var(--accent); }
 .td-stage { margin-top:18px; }
 .td-card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; }
-.td-load { display:flex; align-items:center; gap:10px; color:var(--muted); font-size:14px; padding:30px 0; justify-content:center; }
-.td-spin { width:18px; height:18px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:tdr .8s linear infinite; }
-@keyframes tdr { to { transform:rotate(360deg); } }
 .td-viz { width:100%; height:440px; border:none; border-radius:10px; background:#fff; }
 .td-canvas { width:100%; height:440px; border-radius:10px; background:#eef1f8; overflow:hidden; position:relative; }
 .td-canvas canvas { display:block; }
 .td-prevrow { display:flex; gap:14px; align-items:flex-start; }
 .td-prev { width:220px; height:220px; object-fit:cover; border-radius:10px; border:1px solid var(--line); }
 .td-meta { flex:1; font-size:14px; color:var(--muted); line-height:1.8; }
-.td-err { color:#c0392b; font-size:14px; line-height:1.7; }
 .td-reroute { font-size:12.5px; color:var(--muted); margin-top:8px; }
 .td-reroute a { color:var(--accent); cursor:pointer; text-decoration:none; }
 .td-tag { display:inline-block; font-size:12px; border-radius:6px; padding:2px 8px; margin-bottom:10px; }
@@ -48,7 +42,7 @@ body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; bac
 </head>
 <body>
 <div id="app" v-cloak>
-  <div v-if="authState==='checking'" class="td-load" style="min-height:60vh"><div class="td-spin"></div>正在连接…</div>
+  <nux-loading v-if="authState==='checking'" text="正在连接…" style="min-height:60vh"></nux-loading>
 
   <div v-else-if="authState==='anon'" style="max-width:960px;margin:40px auto;padding:0 16px;">
     <nux-login-page
@@ -64,8 +58,8 @@ body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; bac
       ]"
       :show-register="true"
       :show-phone-login="false"
-      terms-url="https://songguokr.com/nexus-ui/v2.124.1/agreement.html"
-      privacy-url="https://songguokr.com/nexus-ui/v2.124.1/privacy.html"
+      terms-url="https://songguokr.com/nexus-ui/v2.127.0/agreement.html"
+      privacy-url="https://songguokr.com/nexus-ui/v2.127.0/privacy.html"
       auto-login
       :use-custom-register="false"
       @success="onAuthed"
@@ -88,13 +82,11 @@ body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; bac
           <button class="td-btn" :disabled="busy || !prompt.trim()" @click="generate">{{ busy ? '生成中…' : '生成 3D' }}</button>
           <span style="font-size:12.5px;color:var(--muted)">几何演示通常 5-15 秒；角色资产需预览确认后生成（{{ assetCredits }} 积分）</span>
         </div>
-        <div class="td-chips">
-          <span class="td-chip" v-for="c in chips" :key="c" @click="prompt=c">{{ c }}</span>
-        </div>
+        <nux-chip-group :options="chipOptions" variant="action" @change="prompt = $event"></nux-chip-group>
       </section>
 
       <section class="td-stage" v-if="stage">
-        <div v-if="stage==='loading'" class="td-card td-load"><div class="td-spin"></div>{{ loadingText }}</div>
+        <div v-if="stage==='loading'" class="td-card"><nux-loading :text="loadingText"></nux-loading></div>
 
         <div v-else-if="stage==='programmatic'" class="td-card">
           <span class="td-tag p">程序化通道 · 可交互，对话框改需求可重新生成</span>
@@ -118,8 +110,8 @@ body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; bac
           </div>
         </div>
 
-        <div v-else-if="stage==='asset_running'" class="td-card td-load">
-          <div class="td-spin"></div>真网格生成中（约 1-4 分钟），可离开此页稍后回来
+        <div v-else-if="stage==='asset_running'" class="td-card">
+          <nux-loading text="真网格生成中（约 1-4 分钟），可离开此页稍后回来"></nux-loading>
         </div>
 
         <div v-else-if="stage==='asset_done'" class="td-card">
@@ -132,8 +124,7 @@ body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; bac
         </div>
 
         <div v-else-if="stage==='error'" class="td-card">
-          <p class="td-err">{{ errorText }}</p>
-          <div class="td-actions"><button class="td-btn ghost" @click="stage=null">返回</button></div>
+          <nux-error-state :title="errorText" retry-text="返回" @retry="stage = null"></nux-error-state>
         </div>
       </section>
 
@@ -142,13 +133,13 @@ body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; bac
   </template>
 </div>
 
-<script src="https://songguokr.com/nexus-ui/v2.124.1/vendor/vue.global.prod.js" crossorigin="anonymous" integrity="sha384-6pS1WSZJY7wOk6qQTa9C9U2W1/qzqL7iYoMil7qn9KFeN5fZDAwIExgCd7U5AH+X"
+<script src="https://songguokr.com/nexus-ui/v2.127.0/vendor/vue.global.prod.js" crossorigin="anonymous" integrity="sha384-6pS1WSZJY7wOk6qQTa9C9U2W1/qzqL7iYoMil7qn9KFeN5fZDAwIExgCd7U5AH+X"
     crossorigin="anonymous"
     integrity="sha384-6pS1WSZJY7wOk6qQTa9C9U2W1/qzqL7iYoMil7qn9KFeN5fZDAwIExgCd7U5AH+X"></script>
-<script src="https://songguokr.com/nexus-ui/v2.124.1/js/nexus-all.js" crossorigin="anonymous" integrity="sha384-J6gNpV2f/rTcVmktM/fg+hIya4J+TGj4M6mlr9QLAf/0xc9HBA5S3FCjL2N22Taq" crossorigin="anonymous"></script>
-<script src="https://songguokr.com/nexus-ui/v2.124.1/js/components/nux-login-page-helpers.js" crossorigin="anonymous" integrity="sha384-C2XFri4LiyDuGqarhVPe+gtxuRDLTmKooNEtXmIKUvLYpIDm8TmmENO6apOKObhg" crossorigin="anonymous"></script>
-<script src="https://songguokr.com/nexus-ui/v2.124.1/js/components/nux-login-page-template.js" crossorigin="anonymous" integrity="sha384-IPuaqXHJkBIhqFPpLBlcfr66omZngAQ4WD3hDWjUTW/AI3pF+ZycM7Ahby1aGGwE" crossorigin="anonymous"></script>
-<script src="https://songguokr.com/nexus-ui/v2.124.1/js/components/nux-login-page.js" crossorigin="anonymous" integrity="sha384-d/P12Zac2uXSiCF66FALslW11+hC/wPeTJGTgw6LoGnzuJWhXIdSc/cTEHTyBa9C" crossorigin="anonymous"></script>
+<script src="https://songguokr.com/nexus-ui/v2.127.0/js/nexus-all.js" crossorigin="anonymous" integrity="sha384-OLEnBnDdCGXZAQy10GvU416HYMoeK2Y1z30E30DfNfyoKyMSH3jodsBxntGRxOJA" crossorigin="anonymous"></script>
+<script src="https://songguokr.com/nexus-ui/v2.127.0/js/components/nux-login-page-helpers.js" crossorigin="anonymous" integrity="sha384-C2XFri4LiyDuGqarhVPe+gtxuRDLTmKooNEtXmIKUvLYpIDm8TmmENO6apOKObhg" crossorigin="anonymous"></script>
+<script src="https://songguokr.com/nexus-ui/v2.127.0/js/components/nux-login-page-template.js" crossorigin="anonymous" integrity="sha384-IPuaqXHJkBIhqFPpLBlcfr66omZngAQ4WD3hDWjUTW/AI3pF+ZycM7Ahby1aGGwE" crossorigin="anonymous"></script>
+<script src="https://songguokr.com/nexus-ui/v2.127.0/js/components/nux-login-page.js" crossorigin="anonymous" integrity="sha384-d/P12Zac2uXSiCF66FALslW11+hC/wPeTJGTgw6LoGnzuJWhXIdSc/cTEHTyBa9C" crossorigin="anonymous"></script>
 <script>
 (function () {
   const BASE = (window.PATH_PREFIX || '') + '/api/3d';
@@ -239,6 +230,9 @@ body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; bac
           '一只戴帽子的柴犬手办',
         ],
       };
+    },
+    computed: {
+      chipOptions: function () { return this.chips.map((c) => ({ value: c, label: c })); },
     },
     methods: {
       onAuthed: function () { this.authState = 'checking'; this.fetchMe(); },
