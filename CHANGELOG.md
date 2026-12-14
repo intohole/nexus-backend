@@ -2,6 +2,13 @@
 
 # Changelog
 
+## [1.264.0] - 2026-12-15
+
+### AIGC 供应商族协议收归（r343·P0① 红线销账）
+
+- **feat(aigc)［新模块登记］**: `nexus.aigc` 六名公开面——`AigcError`/`AigcUnavailableError`（AIGC 供应商通用失败/未配置异常基类）/`AigcResult`（provider+model+cost_cents 信封）/`DashscopeClient`（通义万相文生图异步任务+CosyVoice TTS，收归自 PiYing 生产验证实现）/`KlingClient`（可灵 JWT HS256 鉴权+图生视频异步任务，python-jose 零新增依赖）/`poll_task_url`（异步任务式轮询骨架单源：status 提取/终态集/结果提取/间隔/超时全参数化，nexus.volc._poll_ark_task+PiYing wanx/kling 三副本收敛）。
+- **refactor(volc)［异常搬家+新面登记］**: `VolcArkError`/`VolcArkUnavailableError` 定义迁 `nexus.aigc`（AigcError/AigcUnavailableError），`nexus.volc` 保留别名（类身份同一对象，voice_session except 链与 PiYing 别名链零改动；issubclass 契约 test_public_reexport_guard+test_aigc 双守底锁定）；`nexus.volc.__all__` 补 `VolcArkUnavailableError`（2→3 名，PiYing from-import 消费面声明化）；`VolcArkClient` 构造补 `transport` 测试缝（wanxiang 先例形态）；`_poll_ark_task` 换核 `poll_task_url`（Seedance 行为等价，文案「成功但无视频」→「成功但无结果」等价迁移）。
+
 ## [1.263.0] - 2026-12-14
 
 ### 公开面补齐（r342·r340 直替欠账矩阵首批清偿前置）

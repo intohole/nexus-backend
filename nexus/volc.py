@@ -14,7 +14,6 @@ import json
 import os
 import ssl
 import struct
-import time
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -24,6 +23,7 @@ from typing import Optional
 import httpx
 
 from nexus._ws_stream_base import _WsStreamCloser
+from nexus.aigc import AigcError, AigcUnavailableError, poll_task_url
 from nexus.logging import get_logger
 
 logger = get_logger("nexus.volc")
@@ -35,13 +35,8 @@ _TTS_RESOURCE_ID = "seed-tts-2.0"
 _TTS_SESSION_TIMEOUT = 120.0
 _CONNECTION_EVENTS = (1, 2, 50, 51, 52)
 
-
-class VolcArkError(Exception):
-    pass
-
-
-class VolcArkUnavailableError(VolcArkError):
-    pass
+VolcArkError = AigcError
+VolcArkUnavailableError = AigcUnavailableError
 
 
 
@@ -267,6 +262,7 @@ class VolcArkClient:
         tts_api_key: str = "",
         tts_voice: str = "zh_female_gaolengyujie_uranus_bigtts",
         tts_sample_rate: int = 24000,
+        transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.ark_api_key = ark_api_key
         self.ark_base_url = ark_base_url
@@ -275,6 +271,7 @@ class VolcArkClient:
         self.tts_api_key = tts_api_key
         self.tts_voice = tts_voice
         self.tts_sample_rate = tts_sample_rate
+        self._transport = transport
 
     def _require_ark(self) -> str:
         if not self.ark_api_key:
@@ -302,7 +299,7 @@ class VolcArkClient:
         }
         if ref_images:
             payload["image"] = [self._to_data_url(p) for p in ref_images]
-        async with httpx.AsyncClient(timeout=300.0) as client:
+        async with httpx.AsyncClient(timeout=300.0, transport=self._transport) as client:
             response = await client.post(
                 f"{self.ark_base_url}/images/generations",
                 headers={"Authorization": f"Bearer {api_key}"},
@@ -324,7 +321,7 @@ class VolcArkClient:
         api_key = self._require_ark()
         image_url = self._to_data_url(image_path)
         text = f"{prompt} --ratio adaptive --duration {duration}"
-        async with httpx.AsyncClient(timeout=60.0) as client:
+        async with httpx.AsyncClient(timeout=60.0, transport=self._transport) as client:
             submit = await client.post(
                 f"{self.ark_base_url}/contents/generations/tasks",
                 headers={"Authorization": f"Bearer {api_key}"},
@@ -351,23 +348,19 @@ class VolcArkClient:
     async def _poll_ark_task(
         self, client: httpx.AsyncClient, api_key: str, task_id: str
     ) -> str:
-        deadline = time.monotonic() + _ARK_POLL_TIMEOUT
-        while time.monotonic() < deadline:
-            detail = await client.get(
-                f"{self.ark_base_url}/contents/generations/tasks/{task_id}",
-                headers={"Authorization": f"Bearer {api_key}"},
-            )
-            body = detail.json()
-            status = body.get("status") or ""
-            if status == "succeeded":
-                url = ((body.get("content") or {}).get("video_url")) or ""
-                if not url:
-                    raise VolcArkError(f"Seedance 成功但无视频: {body}")
-                return url
-            if status in ("failed", "cancelled"):
-                raise VolcArkError(f"Seedance 任务终止: {body}")
-            await asyncio.sleep(_ARK_POLL_INTERVAL)
-        raise VolcArkError(f"Seedance 轮询超时 task={task_id}")
+        return await poll_task_url(
+            client,
+            f"{self.ark_base_url}/contents/generations/tasks/{task_id}",
+            {"Authorization": f"Bearer {api_key}"},
+            interval_s=_ARK_POLL_INTERVAL,
+            timeout_s=_ARK_POLL_TIMEOUT,
+            get_status=lambda b: b.get("status") or "",
+            get_result=lambda b: ((b.get("content") or {}).get("video_url")) or "",
+            ok_statuses=frozenset({"succeeded"}),
+            bad_statuses=frozenset({"failed", "cancelled"}),
+            label="Seedance",
+            task_id=task_id,
+        )
 
     async def synthesize_speech(self, text: str, out_path: Path) -> ArkResult:
         if not self.tts_api_key:
@@ -390,4 +383,4 @@ class VolcArkClient:
         await asyncio.to_thread(out_path.write_bytes, b"".join(audio))
         return ArkResult(provider="doubao", model=_TTS_RESOURCE_ID, cost_cents=1)
 
-__all__ = ["VolcArkClient", "VolcArkError"]
+__all__ = ["VolcArkClient", "VolcArkError", "VolcArkUnavailableError"]
