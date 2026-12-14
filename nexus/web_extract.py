@@ -129,7 +129,8 @@ async def fetch_page_text(url: str) -> tuple[str, str]:
         except httpx.TimeoutException as exc:
             raise WebExtractError("网页抓取超时（15 秒），可稍后重试或改用文件导入") from exc
         except httpx.HTTPError as e:
-            raise WebExtractError(f"网页无法访问：{type(e).__name__}") from e
+            logger.warning("网页抓取连接失败 url=%s: %s", current, e)
+            raise WebExtractError("这个网页暂时读不出来，可以换个链接试试") from e
         if resp.status_code in (301, 302, 303, 307, 308):
             loc = resp.headers.get("location", "")
             if not loc:
