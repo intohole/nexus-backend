@@ -93,7 +93,10 @@ class LionSDK(BaseAsyncClient):
     def _envelope(self, response: httpx.Response) -> dict[str, object]:
         data_resp = response.json()
         if data_resp.get("code", 0) != 200:
-            return {"success": False, "detail": data_resp.get("message", "unknown error")}
+            # 4xx 走 FastAPI 默认信封 {"detail": ...}（无 code/message 键），
+            # 只读 message 会把真因吞成 unknown error（12-14 舰队错误日志判例）
+            detail = data_resp.get("message") or data_resp.get("detail") or "unknown error"
+            return {"success": False, "detail": str(detail)}
         return data_resp.get("data", {})
 
     async def get_config(self, group_name: str, key: str) -> dict[str, object]:

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
@@ -11,6 +12,11 @@ from nexus.config import NexusConfig, get_settings
 from nexus.context import get_request_id, get_user_id
 
 _NEXUS_HANDLER_ATTR: str = "_nexus_handler"
+
+
+def _in_pytest() -> bool:
+    """pytest 进程识别（PYTEST_VERSION 自 pytest 8 起进程启动即设）。"""
+    return bool(os.environ.get("PYTEST_VERSION") or os.environ.get("PYTEST_XDIST_WORKER"))
 
 
 def _mark_handler(handler: logging.Handler) -> logging.Handler:
@@ -55,7 +61,7 @@ def setup_logging(
 
     log_dir: Path = Path(log_cfg.dir)
     file_sink_ok: bool = True
-    if bridged:
+    if bridged or _in_pytest():
         file_sink_ok = False
     else:
         try:
@@ -186,6 +192,10 @@ def setup_loguru(
         console_level = env_console_level
 
     file_sink_ok = True
+    if _in_pytest():
+        # pytest 进程禁写共享日志（12-14 舰队错误日志判例：测试假异常混入
+        # 生产 *_error-*.log 污染排障面）；console sink 保留，pytest -s 可见
+        file_sink_ok = False
     try:
         _Path(log_dir).mkdir(parents=True, exist_ok=True)
     except OSError as exc:

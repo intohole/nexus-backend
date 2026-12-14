@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Optional
 
@@ -26,8 +27,23 @@ class BaseAsyncClient:
         self._timeout: float = timeout
         self._client_headers: dict[str, str] = client_headers or {}
         self._client: Optional[httpx.AsyncClient] = None
+        self._client_loop: Optional[asyncio.AbstractEventLoop] = None
 
     async def _get_client(self) -> httpx.AsyncClient:
+        loop = asyncio.get_running_loop()
+        if (
+            self._client is not None
+            and not self._client.is_closed
+            and self._client_loop is not loop
+        ):
+            # 跨 loop 复用（同步壳 asyncio.run 结束必关 loop）：旧 keepalive 连接
+            # 绑死创建时的 loop，请求即报 Event loop is closed——弃旧重建
+            # （bug-asyncio-run-closed-loop-client 判例，12-14 舰队错误日志实锤）
+            try:
+                await self._client.aclose()
+            except Exception:
+                pass
+            self._client = None
         if self._client is None or self._client.is_closed:
             self._client = httpx.AsyncClient(
                 base_url=self.base_url,
@@ -35,12 +51,14 @@ class BaseAsyncClient:
                 limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
                 headers=self._client_headers or None,
             )
+            self._client_loop = loop
         return self._client
 
     async def close(self) -> None:
         if self._client is not None and not self._client.is_closed:
             await self._client.aclose()
-            self._client = None
+        self._client = None
+        self._client_loop = None
 
     async def __aenter__(self) -> "BaseAsyncClient":
         await self._get_client()

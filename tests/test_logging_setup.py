@@ -21,9 +21,11 @@ def test_extra_bridge_loggers_attach_handler(tmp_path):
         logging.basicConfig(handlers=root_handlers, force=True)
 
 
-def test_loguru_sink_carries_request_context(tmp_path):
+def test_loguru_sink_carries_request_context(tmp_path, monkeypatch):
     from loguru import logger as loguru_logger
 
+    monkeypatch.delenv("PYTEST_VERSION", raising=False)
+    monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
     root_handlers = list(logging.root.handlers)
     set_request_context(request_id="tr-abc", user_id="42")
     try:
@@ -47,9 +49,11 @@ def test_loguru_sink_carries_request_context(tmp_path):
     assert "native line" in content
 
 
-def test_loguru_sink_context_defaults_dash(tmp_path):
+def test_loguru_sink_context_defaults_dash(tmp_path, monkeypatch):
     from loguru import logger as loguru_logger
 
+    monkeypatch.delenv("PYTEST_VERSION", raising=False)
+    monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
     setup_loguru(
         app_name="nexus-test-ctx-default",
         log_level="INFO",
@@ -71,6 +75,8 @@ def test_setup_loguru_env_overrides_args(tmp_path, monkeypatch):
     injected_dir = tmp_path / "injected"
     monkeypatch.setenv("LOGGING__DIR", str(injected_dir))
     monkeypatch.setenv("LOGGING__RETENTION_DAYS", "not-a-number")
+    monkeypatch.delenv("PYTEST_VERSION", raising=False)
+    monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
     root_handlers = list(logging.root.handlers)
     try:
         setup_loguru(
@@ -97,6 +103,8 @@ def test_setup_loguru_unwritable_dir_falls_back(tmp_path, monkeypatch):
     locked.mkdir()
     locked.chmod(0o500)
     monkeypatch.setenv("LOGGING__DIR", str(locked / "sub"))
+    monkeypatch.delenv("PYTEST_VERSION", raising=False)
+    monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
     monkeypatch.chdir(tmp_path)
     root_handlers = list(logging.root.handlers)
     try:
@@ -125,3 +133,21 @@ def test_setup_logging_skips_handlers_when_bridged(tmp_path):
         assert not (tmp_path / "should-not-be-created").exists()
     finally:
         logging.basicConfig(handlers=root_handlers, force=True)
+
+
+def test_setup_loguru_pytest_env_disables_file_sink(tmp_path):
+    """pytest 进程禁写共享日志（12-14 舰队错误日志排查判例：测试假异常
+    judge boom/桩 db error 混入生产 *_error-*.log 污染排障面）。"""
+    import os
+
+    from loguru import logger as loguru_logger
+
+    saved_handlers = list(loguru_logger._core.handlers.keys())
+    try:
+        assert os.environ.get("PYTEST_VERSION") or os.environ.get("PYTEST_XDIST_WORKER")
+        setup_loguru(app_name="nexus-test-pytest-iso", log_dir=str(tmp_path))
+        assert not list(tmp_path.glob("*.log")), "pytest 进程不得写共享日志文件"
+    finally:
+        for hid in list(loguru_logger._core.handlers.keys()):
+            if hid not in saved_handlers:
+                loguru_logger.remove(hid)
