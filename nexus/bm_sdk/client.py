@@ -90,6 +90,32 @@ class BeeMemorySDK(BaseAsyncClient):
             payload["channel"] = channel
         return await self._request("POST", "/api/memory/v1/add", data=payload)
 
+    async def save_explicit_memory(
+        self,
+        content: str,
+        user_id: str,
+        app_name: Optional[str] = None,
+        tags: Optional[List[str]] = None,
+    ) -> Dict:
+        """显式记忆通道（S176 /me/memories 端点）：原文直记 explicit 轨。
+
+        与 add_memory（/add agent 轨：value gates+后台 enrichment）分轨——
+        原文直记不改写；tags 自定义标签原生落库（服务端 create_explicit_memory）；
+        exact/similar 幂等查重的 deduped 回执在 data。user_id 走 Query 委托
+        （服务凭证 is_service 路径）。响应形态为 APIResponse {code,message,data}，
+        判 code==200 成功（对齐共性规范第 4 条）。
+        """
+        data: Dict[str, object] = {
+            "content": content,
+            "app_name": app_name or self.app_name,
+        }
+        if tags:
+            data["tags"] = list(tags)
+        return await self._request(
+            "POST", "/api/memory/v1/me/memories",
+            data=data, params={"user_id": user_id},
+        )
+
     async def search_memories(
         self,
         query: str,

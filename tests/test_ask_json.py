@@ -254,3 +254,68 @@ async def test_collect_usage_list_root_shape():
 async def test_without_collect_usage_return_unchanged():
     llm = BillingLLM([json.dumps({"c": 3})])
     assert await ask_json(llm, "p", system="s") == {"c": 3}
+
+
+class _TinyBox:
+    def __init__(self, payload):
+        self.payload = payload
+
+
+def _require_name(gated):
+    if not gated.get("name"):
+        raise ValueError("name 必填且非空")
+    return _TinyBox(gated)
+
+
+@pytest.mark.anyio
+async def test_validator_transform_success():
+    llm = FakeLLM([json.dumps({"name": "x"})])
+    result = await ask_json(llm, "p", system="s", validator=_require_name)
+    assert isinstance(result, _TinyBox)
+    assert result.payload == {"name": "x"}
+    assert len(llm.calls) == 1
+
+
+@pytest.mark.anyio
+async def test_validator_failure_feeds_back_and_retries():
+    llm = FakeLLM([json.dumps({"name": ""}), json.dumps({"name": "ok"})], fail_kwargs={"no_cache"})
+    result = await ask_json(llm, "p", system="s", validator=_require_name)
+    assert isinstance(result, _TinyBox)
+    assert result.payload == {"name": "ok"}
+    assert len(llm.calls) == 2
+    assert "name 必填且非空" in llm.calls[1]["prompt"]
+    assert "上一轮" in llm.calls[1]["prompt"]
+    assert llm.calls[1]["no_cache"] is True
+
+
+@pytest.mark.anyio
+async def test_validator_all_fail_returns_none():
+    llm = FakeLLM([json.dumps({"name": ""}), json.dumps({"name": ""})], fail_kwargs={"no_cache"})
+    result = await ask_json(llm, "p", system="s", validator=_require_name, attempts=2)
+    assert result is None
+    assert len(llm.calls) == 2
+    assert "name 必填且非空" in llm.calls[1]["prompt"]
+
+
+@pytest.mark.anyio
+async def test_validator_single_attempt_no_retry():
+    llm = FakeLLM([json.dumps({"name": ""})])
+    result = await ask_json(llm, "p", system="s", validator=_require_name, attempts=1)
+    assert result is None
+    assert len(llm.calls) == 1
+
+
+@pytest.mark.anyio
+async def test_validator_with_collect_usage_bills_match_wire_calls():
+    llm = BillingLLM([json.dumps({"name": ""}), json.dumps({"name": "ok"})])
+    data, usage = await ask_json(llm, "p", system="s", validator=_require_name, collect_usage=True)
+    assert isinstance(data, _TinyBox)
+    assert usage["calls"] == 2
+    assert len(usage["bills"]) == 2
+
+
+@pytest.mark.anyio
+async def test_validator_none_keeps_raw_semantics():
+    llm = FakeLLM([json.dumps({"a": 1})])
+    result = await ask_json(llm, "p", system="s", validator=None)
+    assert result == {"a": 1}

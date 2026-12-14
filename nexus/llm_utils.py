@@ -243,9 +243,10 @@ async def ask_json(
     list_key: Optional[str] = None,
     attempts: int = 2,
     collect_usage: bool = False,
+    validator: Optional[Callable[[object], object]] = None,
     **ask_kwargs: object,
 ) -> Optional[object] | tuple[Optional[object], dict[str, object]]:
-    """结构化 ask 组合原语：ask → 解析 → 形状 gate → 失败有界重试（绕缓存自愈）。
+    """结构化 ask 组合原语：ask → 解析 → 形状 gate → 语义校验 → 失败有界重试（绕缓存自愈）。
 
     舰队级收敛「LLM 输出→解析→形状检查」手搓序列（harness r64，模式首证于
     promptGenius r63 仓内 _ask_json）。与 with_llm_retry 分工：后者管传输层
@@ -261,6 +262,11 @@ async def ask_json(
     返回 (数据, usage_summary) 二元组；全败同样返回 (None, usage)——失败调用
     不丢账单。服务不支持 _want_usage（返回裸 str）时按零账单容忍，解析链不变。
 
+    validator 钩子（S295）：形状 gate 之后的语义务校验下沉原语层——校验失败
+    （抛异常）时错误消息回喂进重试 prompt（定向修正），attempt>0 同样绕缓存。
+    validator 返回值成为 ask_json 返回值（校验+规整合一，如 pydantic 构造
+    ``validator=lambda p: Model(**p)``）。默认 None=行为与无钩子完全一致。
+
     Args:
         llm: 提供 ``ask(prompt, system=..., **kwargs)`` 的服务实例
             （nexus get_llm_service() 形态）。
@@ -268,17 +274,21 @@ async def ask_json(
             支持裸数组与截断修复）。
         list_key: list 形下优先取的键（如 ``variants``）；信封形态始终兜底。
         collect_usage: True=返回 (数据, usage) 二元组，False=仅数据（默认）。
+        validator: 可选语义校验钩子（gate 之后调用）；入参 gated 产出，返回
+            最终产出（可转换形态），抛异常=校验失败（消息回喂重试）。
         ask_kwargs: 透传 llm.ask（temperature/max_tokens/task_type/timeout 等）。
     """
     total = max(1, attempts)
     bills: list[dict[str, object]] = []
+    current_prompt = prompt
+    validator_err = ""
     for attempt in range(total):
         kwargs = dict(ask_kwargs)
         if attempt > 0:
             kwargs.setdefault("no_cache", True)
         if collect_usage:
             kwargs["_want_usage"] = True
-        raw = await llm.ask(prompt, system=system, **kwargs)  # type: ignore[attr-defined]
+        raw = await llm.ask(current_prompt, system=system, **kwargs)  # type: ignore[attr-defined]
         raw_text: object = raw
         if collect_usage:
             if isinstance(raw, dict):
@@ -297,7 +307,23 @@ async def ask_json(
             parsed = parse_llm_json_lenient(raw_text)
         gated = json_shape_gate(parsed, root_type, list_key)
         if gated is not None:
-            return (gated, usage_summary(bills)) if collect_usage else gated
+            if validator is None:
+                return (gated, usage_summary(bills)) if collect_usage else gated
+            try:
+                validated = validator(gated)
+            except Exception as exc:
+                validator_err = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
+                logger.warning(
+                    "ask_json validator failed, attempt %d/%d: %s",
+                    attempt + 1, total, validator_err,
+                )
+            else:
+                return (validated, usage_summary(bills)) if collect_usage else validated
+            current_prompt = (
+                f"{prompt}\n\n上一轮输出未通过校验（{validator_err}），"
+                "请修正后重新输出完整 JSON，不要任何额外文字。"
+            )
+            continue
         logger.warning(
             "ask_json shape gate failed, attempt %d/%d (root_type=%s, list_key=%s)",
             attempt + 1, total, root_type.__name__, list_key,

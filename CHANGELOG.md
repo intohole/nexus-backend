@@ -2,6 +2,14 @@
 
 # Changelog
 
+## [1.265.0] - 2026-12-15
+
+### 原语演进双刀（S295·直替主轴演进增量段）
+
+- **feat(llm)［ask_json validator 钩子］**: `ask_json` 新增可选 `validator` 参数（gate 之后语义务校验下沉原语层）——校验失败（抛异常）时错误消息回喂进重试 prompt（定向修正），attempt>0 同样 no_cache 绕缓存自愈；validator 返回值成为返回值（校验+规整合一，如 `validator=lambda p: Model(**p)`）。默认 None=零行为变化（全舰队既有调用面不受影响）。双需求直兑：resumeAI extractor schema 校验失败回补重试语义、MiaoBi feedback 环定性判留（编排 DSL 非手搓环）。
+- **feat(bm_sdk)［save_explicit_memory 新面］**: `BeeMemorySDK.save_explicit_memory(content, user_id, app_name, tags)`——显式记忆通道（S176 /me/memories 端点）原文直记 explicit 轨：tags 原生落库（服务端 create_explicit_memory 直通）+exact/similar 幂等查重 deduped 回执在 data+user_id Query 委托（服务凭证 is_service 路径）。响应形态 APIResponse {code,message,data}，判 code==200。与 add_memory（/add agent 轨）分轨；解锁 xunji 手搓 httpx 链直替退役（顺带根治 xunji 端 success 键检查恒 falsy 的断链 bug）。
+- 守底：tests/test_ask_json.py +5（validator 转换/回喂重试/全败 None/单次无重试/usage 账单对齐）；tests/test_bm_save_explicit.py +5（wire 契约/tags 省略/app_name 回退/信封形态/单例面）。27+23 绿零回归。
+
 ## [1.264.0] - 2026-12-15
 
 ### AIGC 供应商族协议收归（r343·P0① 红线销账）
