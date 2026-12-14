@@ -155,9 +155,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             content={
                 "code": 429,
                 "message": (
-                    "Too many requests"
+                    "请求太频繁了，请稍后再试"
                     if info.scope == "minute"
-                    else "Hourly rate limit exceeded"
+                    else "本小时请求次数已达上限，请稍后再试"
                 ),
                 "error_code": "RATE_LIMIT_EXCEEDED",
             },

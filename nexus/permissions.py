@@ -175,7 +175,7 @@ def require_permission(permission_code: str) -> Callable:
         credentials: Optional[HTTPAuthorizationCredentials] = Depends(_security),
     ) -> dict[str, object]:
         if credentials is None:
-            raise HTTPException(status_code=401, detail="Not authenticated")
+            raise HTTPException(status_code=401, detail="登录已失效，请重新登录")
         user: dict[str, object] = await get_auth_deps().get_user_full(credentials)
         has: bool = await get_permission_deps().user_has_permission(
             credentials, permission_code

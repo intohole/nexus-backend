@@ -143,11 +143,11 @@ class AuthDependencies:
             if required:
                 raise HTTPException(
                     status_code=403,
-                    detail="service principal requires X-On-Behalf-Of on user endpoints",
+                    detail="服务账号需携带 X-On-Behalf-Of 头访问用户端点",
                 )
             return None
         if not _DELEGATED_ID_RE.fullmatch(header):
-            raise HTTPException(status_code=403, detail="invalid X-On-Behalf-Of")
+            raise HTTPException(status_code=403, detail="X-On-Behalf-Of 头无效")
         set_request_context(user_id=header)
         return header
 
@@ -157,7 +157,7 @@ class AuthDependencies:
         request: Optional[Request] = None,
     ) -> str:
         if credentials is None:
-            raise HTTPException(status_code=401, detail="Not authenticated")
+            raise HTTPException(status_code=401, detail="登录已失效，请重新登录")
         sdk: Optional[object] = await self.get_sdk()
         if sdk is None:
             raise HTTPException(status_code=503, detail="认证服务不可用")
@@ -165,7 +165,7 @@ class AuthDependencies:
             credentials.credentials
         )
         if result is None:
-            raise HTTPException(status_code=401, detail="Invalid or expired token")
+            raise HTTPException(status_code=401, detail="登录状态无效或已过期，请重新登录")
         delegated: Optional[str] = await self._resolve_delegation(
             request, result, required=True
         )
@@ -173,7 +173,7 @@ class AuthDependencies:
             return delegated
         user_id_raw: object = result.get("user_id")
         if not user_id_raw:
-            raise HTTPException(status_code=401, detail="Invalid token payload")
+            raise HTTPException(status_code=401, detail="登录信息异常，请重新登录")
         return str(user_id_raw)
 
     async def get_user_id_optional(
@@ -199,7 +199,7 @@ class AuthDependencies:
         request: Optional[Request] = None,
     ) -> dict[str, object]:
         if credentials is None:
-            raise HTTPException(status_code=401, detail="Not authenticated")
+            raise HTTPException(status_code=401, detail="登录已失效，请重新登录")
         sdk: Optional[object] = await self.get_sdk()
         if sdk is None:
             raise HTTPException(status_code=503, detail="认证服务不可用")
@@ -207,7 +207,7 @@ class AuthDependencies:
             credentials.credentials
         )
         if result is None:
-            raise HTTPException(status_code=401, detail="Invalid or expired token")
+            raise HTTPException(status_code=401, detail="登录状态无效或已过期，请重新登录")
         # 服务委托解析（与 get_user_id_required/optional 同语义，userFeedback r9）：
         # 服务 JWT + X-On-Behalf-Of = 平台代表用户调用。委托改写只发生在本地副本——
         # user_id 回填委托用户、role 键删除（服务 principal 的 role 不冒充委托用户，

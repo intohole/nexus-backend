@@ -72,7 +72,7 @@ class JobManager:
             await self._fail(job_id, user_id, on_event, {"type": "error", "message": timeout_message})
         except Exception as exc:
             logger.error("job %s failed: %s", job_id, exc)
-            await self._fail(job_id, user_id, on_event, {"type": "error", "message": str(exc)})
+            await self._fail(job_id, user_id, on_event, {"type": "error", "errcode": "job_failed", "message": "后台任务出了点问题，请稍后再试"})
         finally:
             self._tasks.pop(job_id, None)
 

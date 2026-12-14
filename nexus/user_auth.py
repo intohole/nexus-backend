@@ -162,7 +162,7 @@ def create_user_auth(
                 if not _DELEGATED_ID_RE.fullmatch(header):
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
-                        detail="invalid X-On-Behalf-Of",
+                        detail="X-On-Behalf-Of 头无效",
                     )
                 uc_info["user_id"] = header
                 set_request_context(user_id=header)
