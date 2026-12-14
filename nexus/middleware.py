@@ -1,5 +1,6 @@
 """中间件统一出口：日志/请求 ID/安全头/缓存/认证/启动页等聚合导出。"""
 from nexus.middleware_core import (
+    REQUEST_ID_HEADER,
     LoggingMiddleware,
     NotFoundCheckMiddleware,
     RequestIdMiddleware,
@@ -22,6 +23,7 @@ from nexus.middleware_exception import (
 
 __all__ = [
     "setup_cors",
+    "REQUEST_ID_HEADER",
     "RequestIdMiddleware",
     "LoggingMiddleware",
     "SecurityHeadersMiddleware",

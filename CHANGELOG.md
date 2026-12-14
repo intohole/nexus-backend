@@ -2,6 +2,15 @@
 
 # Changelog
 
+## [1.261.0] - 2026-12-14
+
+### middleware_base 兼容薄壳退役（r339·r338 遗留#2+#3 直兑·正名工程终局）
+
+- **refactor(surface)［middleware_base 撤面登记］**: 退役 `nexus/middleware_base.py` 兼容薄壳，撤除 `nexus.middleware_base` 8 名（REQUEST_ID_HEADER/LoggingMiddleware/NotFoundCheckMiddleware/RequestIdMiddleware/SecurityHeadersMiddleware/StaticAssetsCacheMiddleware/TokenCache/setup_cors）——r338 三业务仓（adSmart/moutain/miniDeploy）换核 nexus.middleware 公开门面已部署确认；退役前双姿势零消费实证（s269 fleet gate 47 仓 OK+全工作区 rg 命中全为 build/产物/.venv 安装件/.v2c 临时目录非源码）。正路=nexus.middleware 门面或 nexus.middleware_core。
+- **feat(surface)［middleware 门面补 REQUEST_ID_HEADER］**: 公开门面 `nexus.middleware` 补导出 `REQUEST_ID_HEADER`+`__all__` 登记——壳退役后门面对称承载 core 8 名（r338 挑刺#4 对称面原则同源）。
+- **chore(instrument)**: audit_regressions 新增 RG13 指纹（`from nexus.middleware_base import|import nexus.middleware_base`，provable 档）防旧名复活；.v2c 临时目录入 SKIP_DIRS。
+- **chore(instrument)**: s219 漂移基线死键 `nexus.middleware_base::TokenCache` 清偿（壳退役后 census 永不再产出该键，gate cleared 通道显影印证，非手工反推对账）。
+
 ## [1.260.0] - 2026-12-14
 
 ### middleware_base 正名 middleware_core+门面补 TokenCache（r338·r328 遗留#1 直兑）
