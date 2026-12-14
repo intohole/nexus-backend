@@ -2,6 +2,19 @@
 
 # Changelog
 
+## [1.262.0] - 2026-12-14
+
+### 时效签名 token+键控锁双原语收归（r340）
+
+- **feat(surface)［token_signing 新原语登记］**: 新模块 `nexus/token_signing.py` 4 名（mac_signature/sign_fields/verify_fields/token_expired）——HMAC-SHA256 截断+过期窗+常时比较+未来窗 clamp（旧四仓仅 piying 有 clamp，收归后经 future_clamp 补齐其余仓安全缺口）；payload 字节兼容律（fields 按 sep 连接+exp 以 sep 追加，永续变体 ttl=None），守底含 piying/arcade/wanxiang/shensi 四仓旧构造逐字节向量（test_token_signing 6 例）。
+- **feat(surface)［KeyedLocks 新原语登记］**: 新模块 `nexus/utils/locks.py` 1 名（KeyedLocks）+`nexus.utils` 门面对称导出——键控互斥注册表：guard 锁正确创建（治七仓 check-then-set 竞态分叉）+slot() 引用计数安全驱逐（治键永不驱逐无界增长债，绝不驱逐被等待/持有的锁），守底 test_utils_locks 5 例。
+- **feat(surface)［包根映射补 get_notify_client］**: `_REEXPORTS` 补 `"get_notify_client": "nexus.notify"`+金集 178→179 同步（r340 勘察实锤断链：memoria backup.py:51 `from nexus import get_notify_client` 走包根兜底恒 ModuleNotFoundError→AttributeError 被 except 吞=备份失守告警静默永久失效；其余仓全走规范 `from nexus.notify import` 形态不受影响）。
+- **feat(surface)［mountain 声明面补新名］**: `nexus/mountain.py` `__all__` 2→4 名（MountainClient/get_mountain_client 正名族补声明，旧名 MoutainClient/get_moutain_client 三仓消费过渡期保留不变）。
+- **chore(config)［死键清偿］**: `LoggingConfig.json_format` 删除（r340 勘察全工作区零读实锚：logging.py 只读 level/dir/console/retention_days 四键；pydantic extra=ignore 形态下业务 yaml 带此键亦零影响）。
+- **chore(types)［Any 收敛一批］**: automation 域补真 RuleProtocol（base.py docstring 自陈 RuleProtocol 鸭子类型但无实型——`id: int` 最小面）+AutomationContext.rule/engine run_rule/run_now/ContextFactory 四位注解；lifecycle enforce_lifecycle_async session: Any→Session|AsyncSession；browser 四连 `**kwargs: Any`→`**kwargs: object`（仓内 object 范式对齐 repository/longtask）——纯注解零运行时变化；chatkit 系 Any 判留（r317 语义冻结面）。
+- **refactor(signed_page)**: page_sig/verify_page_sig 内部委托 token_signing.mac_signature（公开面零变逐字节同构，消仓内第二份 HMAC 构造）。
+- **fix(tests)**: test_memory_writeback_bee 存量红测转绿（r328 定谳存量：ironman BufferMemory 压缩报告位 `_last_report` 私有化后测试读旧公开名被 getattr 掩盖三轮——改走公开观测量 compaction_count（applied 时才自增）+消息数收缩断言）；tests 面 F401×7+F541×2 外科清偿；llm_policy F541 清偿。
+
 ## [1.261.0] - 2026-12-14
 
 ### middleware_base 兼容薄壳退役（r339·r338 遗留#2+#3 直兑·正名工程终局）

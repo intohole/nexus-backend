@@ -3,7 +3,6 @@
 Anthropic context editing 形态的预算等价物：超限截断带尾标，
 读数（n_items/n_chars/truncated）供上游观测，老签名零破坏。
 """
-import pytest
 
 from nexus.memory import render_memory_context, render_memory_context_bounded
 

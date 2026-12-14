@@ -9,12 +9,18 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any, Optional, Protocol
+
+
+class RuleProtocol(Protocol):
+    """规则行最小面（消费项目建模）：引擎直读仅 id，trigger_type/action_type 经 getattr 容缺。"""
+
+    id: int
 
 
 @dataclass
 class AutomationContext:
-    rule: Any
+    rule: RuleProtocol
     now: datetime
     scope: dict[str, Any] = field(default_factory=dict)
 

@@ -9,6 +9,7 @@ from nexus.utils.background import (  # noqa: F401
 from nexus.utils.cache import MemoryCache, SyncTTLCache  # noqa: F401
 from nexus.utils.convert import clamp, jsonable, loads_or, paginate_from_skip, safe_bool, safe_float  # noqa: F401
 from nexus.utils.http import HttpClient  # noqa: F401
+from nexus.utils.locks import KeyedLocks  # noqa: F401
 from nexus.utils.math import batch_cosine_similarity, cosine_similarity  # noqa: F401
 from nexus.utils.net import HealthRegistry, get_client_ip, resolve_cors_origins  # noqa: F401
 from nexus.utils.retry import RetryExhausted, backoff_delay, is_retryable_error, with_retry  # noqa: F401
@@ -19,6 +20,7 @@ __all__ = [
     "MemoryCache",
     "SyncTTLCache",
     "HttpClient",
+    "KeyedLocks",
     "with_retry",
     "is_retryable_error",
     "backoff_delay",

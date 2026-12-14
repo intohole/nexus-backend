@@ -1,7 +1,6 @@
 """create_auth_router login 限流 opt-in 测试：默认关/开启后 429+Retry-After/空串灰度放行。"""
 from __future__ import annotations
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 

@@ -221,19 +221,19 @@ def get_browser_client() -> BrowserHubClient:
     return _client
 
 
-async def snapshot(url: str, **kwargs: Any) -> dict:
+async def snapshot(url: str, **kwargs: object) -> dict:
     return await get_browser_client().snapshot(url, **kwargs)
 
 
-async def aria(url: str, **kwargs: Any) -> dict:
+async def aria(url: str, **kwargs: object) -> dict:
     return await get_browser_client().aria(url, **kwargs)
 
 
-async def extract(url: str, **kwargs: Any) -> dict:
+async def extract(url: str, **kwargs: object) -> dict:
     return await get_browser_client().extract(url, **kwargs)
 
 
-async def render(html: str, **kwargs: Any) -> dict:
+async def render(html: str, **kwargs: object) -> dict:
     return await get_browser_client().render(html, **kwargs)
 
 

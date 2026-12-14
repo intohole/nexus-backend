@@ -9,14 +9,14 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Callable, Optional
 
-from nexus.automation.base import AutomationContext, Action, Condition, Trigger
+from nexus.automation.base import AutomationContext, Action, Condition, RuleProtocol, Trigger
 from nexus.automation.registry import StrategyRegistry
 from nexus.logging import get_logger
 from nexus.utils.time import TimeUtils
 
 logger = get_logger("nexus.automation")
 
-ContextFactory = Callable[[Any, datetime], AutomationContext]
+ContextFactory = Callable[[RuleProtocol, datetime], AutomationContext]
 
 
 def _same_tzawareness(dt: datetime, reference: datetime) -> datetime:
@@ -56,7 +56,7 @@ class AutomationEngine:
 
     async def run_rule(
         self,
-        rule: Any,
+        rule: RuleProtocol,
         ctx_factory: ContextFactory,
         now: Optional[datetime] = None,
     ) -> RunOutcome:
@@ -109,7 +109,7 @@ class AutomationEngine:
 
     async def run_now(
         self,
-        rule: Any,
+        rule: RuleProtocol,
         ctx_factory: ContextFactory,
         now: Optional[datetime] = None,
     ) -> RunOutcome:

@@ -34,6 +34,8 @@ from typing import Any, Sequence
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Connection
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 
 logger = logging.getLogger("nexus.lifecycle")
@@ -313,7 +315,7 @@ def enforce_lifecycle(
 
 
 async def enforce_lifecycle_async(
-    session: Any,
+    session: Session | AsyncSession,
     policies: Sequence[LifecyclePolicy],
     *,
     dry_run: bool = True,

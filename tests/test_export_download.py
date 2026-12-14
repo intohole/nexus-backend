@@ -13,7 +13,7 @@ def test_ascii_filename_single_semantics():
     disp = r.headers["content-disposition"]
     assert disp.startswith("attachment;")
     assert 'filename="export.csv"' in disp
-    assert f"filename*=UTF-8''export.csv" in disp
+    assert "filename*=UTF-8''export.csv" in disp
 
 
 def test_cjk_filename_double_frame():

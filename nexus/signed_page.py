@@ -17,11 +17,12 @@ r31 定谳（nexus-agent 晨报归档）：in_app 通道结构性熄灭（全舰
 """
 from __future__ import annotations
 
-import hashlib
 import hmac
 import os
 import re
 from typing import Optional
+
+from nexus.token_signing import mac_signature
 
 __all__ = [
     "page_secret",
@@ -66,8 +67,7 @@ def page_secret(env_key: str, secret_file: str, fallback: str = "") -> str:
 
 def page_sig(secret: str, namespace: str, slug: str) -> str:
     """同 slug 恒同 sig；namespace 隔离同仓不同页族（brief/pulse/...）。"""
-    payload = f"{namespace}:{slug}".encode("utf-8")
-    return hmac.new(secret.encode("utf-8"), payload, hashlib.sha256).hexdigest()[:16]
+    return mac_signature(secret, f"{namespace}:{slug}", length=16)
 
 
 def verify_page_sig(secret: str, namespace: str, slug: str, sig: str) -> bool:

@@ -120,8 +120,6 @@ async def test_harness_remember_turn_and_structured_compaction():
         await harness.memory.add(Message(role=Role.ASSISTANT, content="答 " + "乙" * 400))
     history = await harness.memory.get_history()
     assert any("## Goal" in str(message.content) for message in history)
-    last_report = getattr(harness.memory.working, "last_report", None)
-    assert last_report is not None
-    assert last_report.applied is True
-    assert last_report.tokens_after < last_report.tokens_before
+    assert harness.memory.working.compaction_count >= 1
+    assert len(history) < 12
     await harness.close()

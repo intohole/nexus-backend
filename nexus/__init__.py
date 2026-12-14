@@ -72,6 +72,7 @@ _REEXPORTS: dict[str, str] = {
     "db_manager": "nexus.database",
     "get_db": "nexus.database",
     "init_db": "nexus.database",
+    "get_notify_client": "nexus.notify",
     "DOMAIN_ASSET": "nexus.datacenter",
     "DOMAIN_CAREER": "nexus.datacenter",
     "DOMAIN_CREATIVE": "nexus.datacenter",

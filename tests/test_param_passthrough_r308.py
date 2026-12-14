@@ -8,7 +8,6 @@ memory 渲染链 header/footer 签名透传（四层单点穿透）。
 import subprocess
 import sys
 
-import pytest
 
 
 def _run_isolated(code: str, env_key: str = "", env_val: str = "") -> str:

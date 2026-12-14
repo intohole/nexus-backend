@@ -1,6 +1,5 @@
 """setup_loguru 桥接参数回归。"""
 import logging
-import os
 
 from nexus.context import set_request_context
 from nexus.logging import _StdlibToLoguruHandler, setup_logging, setup_loguru

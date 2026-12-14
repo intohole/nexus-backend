@@ -115,6 +115,7 @@ _GOLDEN = frozenset((
     "get_lion",
     "get_llm_service",
     "get_logger",
+    "get_notify_client",
     "get_scheduler",
     "get_web_search_service",
     "get_uc_base_url",

@@ -129,7 +129,7 @@ async def test_wrapped_ask_local_failure_returns_probe_quota(monkeypatch):
         recorded.append(error)
 
     async def _stub_ask(*args, **kwargs):
-        from pydantic import BaseModel, ValidationError
+        from pydantic import BaseModel
 
         class M(BaseModel):
             a: int

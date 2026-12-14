@@ -68,7 +68,7 @@ def llm_guard(
             need_configured = policy.require_configured if require_configured is None else require_configured
             if need_configured:
                 if policy.is_configured is None:
-                    raise ValueError(f"require_configured 声明缺 is_configured 钩子（fail-closed 契约不容静默放行）")
+                    raise ValueError("require_configured 声明缺 is_configured 钩子（fail-closed 契约不容静默放行）")
                 if not policy.is_configured():
                     return fb
             bg = policy.background if background is None else background

@@ -47,7 +47,6 @@ class LoggingConfig(BaseSettings):
     level: str = Field(default="INFO")
     dir: str = Field(default="logs")
     retention_days: int = Field(default=30)
-    json_format: bool = Field(default=False)
     console: bool = Field(default=True)
 
     model_config = SettingsConfigDict(extra="ignore")
