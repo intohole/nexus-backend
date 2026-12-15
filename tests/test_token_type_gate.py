@@ -8,7 +8,7 @@ from __future__ import annotations
 import time
 
 import pytest
-from jose import jwt as jose_jwt
+import jwt as jose_jwt
 
 from nexus.middleware_auth import UserTokenVerifier
 

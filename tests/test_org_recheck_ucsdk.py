@@ -7,7 +7,7 @@
 import asyncio
 import time
 
-from jose import jwt as jose_jwt
+import jwt as jose_jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from nexus.uc_sdk.client import UserCenterSDK

@@ -1,7 +1,7 @@
 """org 原语守底：可见性谓词切界 + 包级导出 + org_role 全链透传。"""
 import asyncio
 
-from jose import jwt as jose_jwt
+import jwt as jose_jwt
 from sqlalchemy import Column, Integer, MetaData, String, Table
 
 from nexus import org_visibility, require_permission, get_current_org_id_optional

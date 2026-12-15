@@ -1,7 +1,7 @@
 {
   "说明": {
     "用途": "全工作区后端(requirements.txt/pyproject.toml)统一引用的公共Python包版本,作为唯一事实来源。新增/升级公共包版本必须先更新此文件,再统一同步所有项目,并运行 check_python_deps.py 校验全工作区一致性。",
-    "基线": "2026-10-20 全舰队依赖统一: 以共享开发虚拟环境(.venv, 9-23起)与edge-03线上venv312共同验证的新版本线为权威(fastapi 0.141.1系),终结edge-01/02/04旧线(0.115.6系)与edge-03新线的生产分裂。2026-10-26 r132: ironman-llm 条目移除——editable 中间件版本由各仓 pyproject 单源管理(managed_deps 门禁广播, pip 元数据与实装解耦), 本清单只管公共三方包。2026-12-15 全舰队依赖统一第二轮: fastapi 0.168.1系新线(硬门槛 Python>=3.11, WisePath/codeBlock requires-python 已同步>=3.11); sqlalchemy 2.1.10 全仓强制[asyncio] extra(2.1起greenlet不再默认安装,裸包在aiosqlite异步栈MissingGreenlet); mcp 2.3.0 破坏性迁移已四仓落地(beeMemory/suki/arcade/nexus-agent, FastMCP→MCPServer+session_manager.run()+TransportSecuritySettings); akshare 判留1.18.81(1.20有273+接口改名breaking, goldenStock 9调用点待专项改造轮); sse-starlette 3.8.0(4.0.0当日新发观察期后平移); passlib 1.9.6 修复bcrypt 5.x兼容病; chardet 钉5.2.0上限(readability-lxml 0.9 约束 chardet<6)。全仓测试绿后本清单为权威, miniDeploy提交门禁继续拦截漂移。",
+    "基线": "2026-10-20 全舰队依赖统一: 以共享开发虚拟环境(.venv, 9-23起)与edge-03线上venv312共同验证的新版本线为权威(fastapi 0.141.1系),终结edge-01/02/04旧线(0.115.6系)与edge-03新线的生产分裂。2026-10-26 r132: ironman-llm 条目移除——editable 中间件版本由各仓 pyproject 单源管理(managed_deps 门禁广播, pip 元数据与实装解耦), 本清单只管公共三方包。2026-12-15 全舰队依赖统一第二轮: fastapi 0.168.1系新线(硬门槛 Python>=3.11, WisePath/codeBlock requires-python 已同步>=3.11); sqlalchemy 2.1.10 全仓强制[asyncio] extra(2.1起greenlet不再默认安装,裸包在aiosqlite异步栈MissingGreenlet); mcp 2.3.0 破坏性迁移已四仓落地(beeMemory/suki/arcade/nexus-agent, FastMCP→MCPServer+session_manager.run()+TransportSecuritySettings); akshare 判留1.18.81(1.20有273+接口改名breaking, goldenStock 9调用点待专项改造轮); sse-starlette 3.8.0(4.0.0当日新发观察期后平移); passlib 1.9.6 修复bcrypt 5.x兼容病; chardet 钉5.2.0上限(readability-lxml 0.9 约束 chardet<6)。全仓测试绿后本清单为权威, miniDeploy提交门禁继续拦截漂移。。2026-12-15 r349: python-jose[cryptography] 条目退役——全舰队生产消费归零（nexus r347 换核 PyJWT+UC r349 换核；miniDeploy 用 josepy 非 python-jose 不受影响），包级 CVE-2026-120459 面随退役清零。",
     "同步纪律": "升级流程: 改此清单 -> check_python_deps.py 全绿 -> 各仓requirements/pyproject同步 -> 全新venv抽样实测 -> 各节点venv312收敛升级。2026-10-26 r132 起公共包版本校验接入 miniDeploy 提交门禁(check_standards.py), 漂移在提交期即拦。"
   },
   "deps": {
@@ -40,10 +40,6 @@
     },
     "python-multipart": {
       "version": "0.0.34"
-    },
-    "python-jose[cryptography]": {
-      "version": "3.5.0",
-      "base": "python-jose"
     },
     "pyjwt": {
       "version": "2.15.1",
@@ -188,5 +184,8 @@
       "version": "1.5.0"
     }
   },
-  "ignore_paths": [".v2c/", "sharpen/out/"]
+  "ignore_paths": [
+    ".v2c/",
+    "sharpen/out/"
+  ]
 }

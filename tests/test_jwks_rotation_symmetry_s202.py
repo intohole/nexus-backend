@@ -9,8 +9,8 @@ import time
 import httpx
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
-from jose import jwk as jose_jwk
-from jose import jwt as jose_jwt
+from jwt.algorithms import RSAAlgorithm as jose_jwk
+import jwt as jose_jwt
 
 from nexus.middleware_auth import UserTokenVerifier
 from nexus.uc_sdk.client import UserCenterSDK
@@ -20,7 +20,7 @@ KID = "key-1"
 
 def _pair() -> tuple:
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    private_jwk: dict = jose_jwk.construct(private_key, "RS256").to_dict()
+    private_jwk: dict = jose_jwk.to_jwk(private_key, as_dict=True)
     public_jwk: dict = {k: v for k, v in private_jwk.items() if k in ("kty", "n", "e")}
     public_jwk.update({"kid": KID, "alg": "RS256", "use": "sig"})
     return private_key, public_jwk

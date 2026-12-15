@@ -11,7 +11,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from jose import jwt as jose_jwt
+import jwt as jose_jwt
 
 from nexus.aigc import (
     AigcError,

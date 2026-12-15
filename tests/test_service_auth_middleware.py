@@ -7,7 +7,7 @@ import time
 import httpx
 import pytest
 from fastapi import FastAPI
-from jose import jwt as jose_jwt
+import jwt as jose_jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from nexus.middleware_auth import ServiceAuthMiddleware, UserTokenVerifier
@@ -158,9 +158,9 @@ async def test_static_suffix_outside_static_route_now_gated() -> None:
 
 def _rsa_pair():
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    from jose import jwk as jose_jwk
+    from jwt.algorithms import RSAAlgorithm as jose_jwk
 
-    private_jwk: dict[str, str] = jose_jwk.construct(private_key, "RS256").to_dict()
+    private_jwk: dict[str, str] = jose_jwk.to_jwk(private_key, as_dict=True)
     public_jwk: dict[str, str] = {
         k: v for k, v in private_jwk.items() if k in ("kty", "n", "e")
     }
