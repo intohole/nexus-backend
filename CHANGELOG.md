@@ -2,6 +2,14 @@
 
 # Changelog
 
+## [1.267.0] - 2026-12-15
+
+### 探针值检查插槽标准件收归（r345·census 观测值检查构造器族补完）
+
+- **feat(probe_extras)［新面登记 make_census_value_check］**: `nexus.probe_extras.make_census_value_check()`——探针第五问之外 value_check 插槽的标准实现构造器（观测 ironman census rollup 快照可读性，observation mode 三态信封 ok/skipped/fail+latency+detail+evidence 键保真），probe_extras 构造器族第五件（watermark/memory_anchor/backup_freshness/deps_drift 之后补齐）。直替退役 gezhi+nexus-agent 两仓 28 行逐字克隆（dup_block_scan 跨仓克隆出土）；懒 import ironman.census 形态保真，既有 monkeypatch 打点（源模块属性=sys.modules/ironman.census.census_rollup_snapshot）零迁移。
+- **refactor(probe)［投递记账族实现分层·probe_ledger 新面登记］**: 投递记账族真身拆出 `nexus/probe_ledger.py` 7 名（record_send_outcome/last_send_outcome/merge_last_send_evidence/classify_jobs/jobs_health/SEND_STALE_S/JOB_FAILURES_FAIL），probe_extras 门面逐名转发+`__all__` 公开面零变化（消费面 4 仓懒 import 与 travelMate 源码契约测试零迁移）；400 行门拆分动机=make_census_value_check 入列后 probe_extras 424 行越限（census 收归副产拆分）。
+- **refactor(auth)［撤面登记·归属 fb77a64 jwt→pyjwt 换核刀］**: 包根 `_REEXPORTS` 撤 `sign_jwt`/`verify_jwt` 两名（python-jose 停维护库换核 PyJWT 2.15.0·jwt_utils 退役），撤面随本 1.267.0 发版窗上产故登记于此段；登记归属=并行轮 fb77a64（r345 换核刀），本段代登记保门禁绿。
+
 ## [1.266.0] - 2026-12-15
 
 ### validator 消费面扩容（S296·重试环 D3 普查收官段）

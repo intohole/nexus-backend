@@ -5,12 +5,15 @@ import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import pytest
+
 from nexus.lifecycle import LifecyclePolicy
 from nexus.probe_extras import (
     classify_jobs,
     jobs_health,
     last_send_outcome,
     make_backup_freshness_check,
+    make_census_value_check,
     make_deps_drift_check,
     make_memory_anchor_check,
     make_watermark_check,
@@ -235,3 +238,37 @@ def test_memory_anchor_check_zero_is_ok(tmp_path: Path) -> None:
     out = asyncio.run(check())
     assert out["status"] == "ok"
     assert out["evidence"]["empty"] == 0
+
+
+def test_census_value_check_ok(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "ironman.census.census_rollup_snapshot",
+        lambda: {"rollup": {"runs": 3}, "active_runs": ["run-1"]},
+    )
+    check = make_census_value_check()
+    out = asyncio.run(check())
+    assert out["status"] == "ok"
+    assert out["evidence"]["rollup"] == {"runs": 3}
+    assert out["evidence"]["active_runs"] == ["run-1"]
+    assert "census rollup readable" in str(out["detail"])
+
+
+def test_census_value_check_skipped_when_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    monkeypatch.setitem(sys.modules, "ironman.census", None)
+    check = make_census_value_check()
+    out = asyncio.run(check())
+    assert out["status"] == "skipped"
+    assert "census unavailable" in str(out["detail"])
+
+
+def test_census_value_check_fail_on_runtime_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom() -> dict[str, object]:
+        raise RuntimeError("census boom")
+
+    monkeypatch.setattr("ironman.census.census_rollup_snapshot", boom)
+    check = make_census_value_check()
+    out = asyncio.run(check())
+    assert out["status"] == "fail"
+    assert "census boom" in str(out["detail"])
