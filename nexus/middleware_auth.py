@@ -7,6 +7,7 @@ import time
 from typing import Awaitable, Callable, Dict, List, Optional, Tuple
 
 import httpx
+import jwt
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -106,12 +107,7 @@ class UserTokenVerifier:
 
     async def _decode(self, token: str) -> Optional[Dict[str, object]]:
         try:
-            from jose import jwt as jose_jwt
-        except ImportError:
-            self._logger.warning("python-jose 未安装，无法校验用户令牌")
-            return None
-        try:
-            header: Dict[str, object] = jose_jwt.get_unverified_header(token)
+            header: Dict[str, object] = jwt.get_unverified_header(token)
         except Exception:
             return None
         algorithm: str = str(header.get("alg", ""))
@@ -120,16 +116,16 @@ class UserTokenVerifier:
             key: object = await self._rsa_key(kid)
             if key is None:
                 return None
-            payload: Optional[Dict[str, object]] = self._decode_payload(jose_jwt, token, key, ["RS256"])
+            payload: Optional[Dict[str, object]] = self._decode_payload(token, key, ["RS256"])
             if payload is None:
-                payload = await self._retry_with_refreshed_key(jose_jwt, token, kid)
+                payload = await self._retry_with_refreshed_key(token, kid)
             return payload
         if algorithm == "HS256" and self._jwt_secret:
-            return self._decode_payload(jose_jwt, token, self._jwt_secret, ["HS256"])
+            return self._decode_payload(token, self._jwt_secret, ["HS256"])
         return None
 
     async def _retry_with_refreshed_key(
-        self, jose_jwt: object, token: str, kid: object,
+        self, token: str, kid: object,
     ) -> Optional[Dict[str, object]]:
         # same-kid 换钥（UC 侧键值变更）签名失败即限频刷钥一次重试；垃圾签名洪流
         # 逐请求打 UC JWKS=放大 DoS，与 uc_sdk/auth_verify 同用 60s 限频单时钟纪律
@@ -140,18 +136,20 @@ class UserTokenVerifier:
         if jwk_data is None:
             return None
         try:
-            from jose import jwk as jose_jwk
-            refreshed_key: object = jose_jwk.construct(jwk_data)
+            refreshed_key: object = jwt.PyJWK(jwk_data).key
         except Exception:
             return None
-        return self._decode_payload(jose_jwt, token, refreshed_key, ["RS256"])
+        return self._decode_payload(token, refreshed_key, ["RS256"])
 
     @staticmethod
     def _decode_payload(
-        jose_jwt: object, token: str, key: object, algorithms: List[str],
+        token: str, key: object, algorithms: List[str],
     ) -> Optional[Dict[str, object]]:
+        # verify_iat=False 对齐 python-jose 旧行为（jose 不校验 iat；exp 严格性不变）
         try:
-            payload: Dict[str, object] = jose_jwt.decode(token, key, algorithms=algorithms)
+            payload: Dict[str, object] = jwt.decode(
+                token, key, algorithms=algorithms, options={"verify_iat": False},
+            )
         except Exception:
             return None
         if not payload.get("sub"):
@@ -173,8 +171,7 @@ class UserTokenVerifier:
         if jwk_data is None:
             return None
         try:
-            from jose import jwk as jose_jwk
-            return jose_jwk.construct(jwk_data)
+            return jwt.PyJWK(jwk_data).key
         except Exception:
             return None
 

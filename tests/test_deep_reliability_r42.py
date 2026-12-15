@@ -32,6 +32,41 @@ class TestWithRetryZeroAttempts:
             await with_llm_retry(fn, timeout=2.0, max_retries=0)
 
 
+class TestWithRetryBackoffJitter:
+    @staticmethod
+    async def _run_collect_sleeps(monkeypatch, jitter: float) -> list[float]:
+        sleeps: list[float] = []
+
+        async def fake_sleep(seconds: float) -> None:
+            sleeps.append(seconds)
+
+        monkeypatch.setattr(asyncio, "sleep", fake_sleep)
+        attempts: list[int] = []
+
+        async def fn() -> str:
+            attempts.append(1)
+            if len(attempts) < 3:
+                raise RuntimeError("transient")
+            return "ok"
+
+        kwargs = {"timeout": 2.0, "max_retries": 3, "backoff_base": 2.0, "error_backoff_base": 1.0}
+        if jitter:
+            kwargs["backoff_jitter"] = jitter
+        assert await with_llm_retry(fn, **kwargs) == "ok"
+        return sleeps
+
+    @pytest.mark.asyncio
+    async def test_jitter_default_off_keeps_exact_linear_backoff(self, monkeypatch):
+        sleeps = await self._run_collect_sleeps(monkeypatch, 0.0)
+        assert sleeps == [1.0, 2.0]
+
+    @pytest.mark.asyncio
+    async def test_jitter_nonzero_keeps_wait_within_band(self, monkeypatch):
+        sleeps = await self._run_collect_sleeps(monkeypatch, 0.5)
+        assert 0.5 <= sleeps[0] <= 1.5
+        assert 1.5 <= sleeps[1] <= 2.5
+
+
 class TestCircuitBreakerTimeout:
     @pytest.mark.asyncio
     async def test_timeout_cancellation_counts_as_failure(self):

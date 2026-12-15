@@ -12,12 +12,10 @@ import logging
 import time
 from typing import Any, Dict
 
-from nexus.uc_sdk.resilience import OrgRecheckCache
+import jwt
+from jwt.exceptions import InvalidTokenError as JWTError
 
-try:
-    from jose import JWTError
-except ImportError:
-    JWTError = Exception
+from nexus.uc_sdk.resilience import OrgRecheckCache
 
 logger = logging.getLogger(__name__)
 
@@ -53,9 +51,7 @@ class TokenVerifyMixin:
         if not token:
             return None
         try:
-            from jose import jwk
-            from jose import jwt as jose_jwt
-            header = jose_jwt.get_unverified_header(token)
+            header = jwt.get_unverified_header(token)
             kid = header.get("kid")
             key_jwk = self._jwks_by_kid.get(kid)
             if key_jwk is None:
@@ -63,11 +59,11 @@ class TokenVerifyMixin:
                 key_jwk = self._jwks_by_kid.get(kid)
             if key_jwk is None:
                 return None
-            public_key = jwk.construct(key_jwk)
+            public_key = jwt.PyJWK(key_jwk).key
             try:
-                payload = jose_jwt.decode(
+                payload = jwt.decode(
                     token, public_key, algorithms=["RS256"],
-                    options={"verify_exp": False},
+                    options={"verify_exp": False, "verify_iat": False},
                 )
             except JWTError:
                 # 签名错误不即时刷钥：垃圾签名洪流逐请求打 UC JWKS=放大 DoS
@@ -78,9 +74,9 @@ class TokenVerifyMixin:
                 if key_jwk is None:
                     return None
                 try:
-                    payload = jose_jwt.decode(
-                        token, jwk.construct(key_jwk), algorithms=["RS256"],
-                        options={"verify_exp": False},
+                    payload = jwt.decode(
+                        token, jwt.PyJWK(key_jwk).key, algorithms=["RS256"],
+                        options={"verify_exp": False, "verify_iat": False},
                     )
                 except JWTError:
                     return {"success": False, "detail": "Invalid token"}
@@ -140,15 +136,17 @@ class TokenVerifyMixin:
     @staticmethod
     def _jwt_available() -> bool:
         try:
-            __import__("jose.jwt")
+            __import__("jwt")
             return True
         except ImportError:
             return False
 
     async def _verify_token_local(self, token: str, permission: str = None) -> Dict[str, Any]:
-        from jose import jwt as jose_jwt
         try:
-            payload = jose_jwt.decode(token, self.jwt_secret_key, algorithms=["HS256"])
+            payload = jwt.decode(
+                token, self.jwt_secret_key, algorithms=["HS256"],
+                options={"verify_iat": False},
+            )
         except JWTError:
             return {"success": False, "detail": "Invalid token"}
         except Exception as e:

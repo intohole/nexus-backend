@@ -98,6 +98,10 @@ class CircuitBackpressure:
         self._consecutive_opens = 0
 
     def _parse_cooldown(self, exc: BaseException) -> float:
+        # 结构化属性优先（r345），字符串正则兜底兼容旧消息形态
+        retry_after = getattr(exc, "retry_after", None)
+        if isinstance(retry_after, (int, float)) and retry_after > 0:
+            return max(1.0, float(retry_after))
         match = _RETRY_AFTER_PATTERN.search(str(exc))
         if match:
             return max(1.0, float(match.group(1)))

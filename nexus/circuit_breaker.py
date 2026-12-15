@@ -55,7 +55,11 @@ class CircuitMetrics:
 
 
 class CircuitBreakerOpenError(Exception):
-    """熔断器处于 OPEN 状态时抛出。"""
+    """熔断器处于 OPEN 状态时抛出。retry_after=结构化冷却秒数（None=未声明）。"""
+
+    def __init__(self, message: str, retry_after: Optional[float] = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
 
 
 class CircuitBreaker:
@@ -91,7 +95,8 @@ class CircuitBreaker:
             await self._update_state()
             if self._state == CircuitState.OPEN:
                 raise CircuitBreakerOpenError(
-                    f"Circuit '{self._name}' is OPEN. Retry after {self._config.recovery_timeout}s"
+                    f"Circuit '{self._name}' is OPEN. Retry after {self._config.recovery_timeout}s",
+                    retry_after=float(self._config.recovery_timeout),
                 )
             if self._state == CircuitState.HALF_OPEN:
                 if self._half_open_calls >= self._config.half_open_max_calls:

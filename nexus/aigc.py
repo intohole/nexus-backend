@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import httpx
-from jose import jwt  # type: ignore[import-untyped]
+import jwt
 
 
 class AigcError(Exception):
