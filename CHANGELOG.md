@@ -2,6 +2,16 @@
 
 # Changelog
 
+## [1.268.0] - 2026-12-15
+
+### 认证底座 PyJWT 换核+停维护库退役（r347·CVE-2026-120459 面收敛）
+
+- **refactor(auth)［python-jose 退役·换核 PyJWT 2.15.0］**: `python-jose[cryptography]>=3.5.0`→`pyjwt>=2.15.0`（版本与 python-deps.json pyjwt 条目对齐）——判据：PyPI 3.5.0 即末版（2025-05-28 后零发布=停维护无修复版）+NVD CVE-2026-120459（2026-11-02：≤3.5.0 HMACKey 接受零长度 secret，HS 校验密钥解析为空时可伪造任意 claims JWT；本机探针实锤 jose 对空 secret 伪造 token 签发+验签双 ACCEPTED，PyJWT 2.15 `prepare_key` 库层 `InvalidKeyError` 直接拒绝）。三文件 9 处消费换核：`middleware_auth`（JWKS 主链 `jose_jwk.construct`→`jwt.PyJWK`·RS256+kid 轮换刷新链行为保真）、`uc_sdk/auth_verify`（`try: from jose import JWTError except ImportError` fallback 语义变质点→顶部 `from jwt.exceptions import InvalidTokenError as JWTError` 名字保留兼容·三层验证调度/JWKS 拉取形态零改动）、`aigc`（KlingClient 签发·encode 同签名双库字节级相等实测）。**decode 显式 `options={"verify_iat": False}`** 对齐 jose 旧行为（PyJWT 默认校验 iat，五节点时钟漂移下 iat 未来 token 会从可过变间歇 401；exp 严格性不变宽）。互验探针 10 项全 PASS（jose 铸×PyJWT 验双向 HS/RS/JWKS PyJWK dict/verify_exp options/无 exp 无 aud 契约）。
+- **refactor(surface)［jwt_utils 退役·两名撤出包根］**: `nexus.jwt_utils` 模块删除（`sign_jwt`/`verify_jwt` 包根公开面全舰队 rg 零消费实证+HS 路径零空 secret 防护死面；r240 两仪协议撤面仪式）——`__init__._REEXPORTS` 撤两名+`test_init_reexport_progressive._GOLDEN` 同步。JWT 签发需求指向 PyJWT 直用。
+- **feat(resilience)［熔断背压契约结构化］**: `CircuitBreakerOpenError` 加 `retry_after` 属性（OPEN raise 处携带 recovery_timeout 秒数），`circuit_backpressure._parse_cooldown` 属性优先+字符串正则兜底（旧消息形态兼容零破坏）。
+- **feat(llm)［退避 jitter 灰度旋钮］**: `with_llm_retry` 新增可选 `backoff_jitter` 参数（默认 0.0=off 零行为变化；>0 时退避±抖动防雷惊群灰度开启；`Retry-After` 权威路径刻意不加抖动尊重上游限流语义）。
+- 守底：tests/test_jwt_pyjwt_migration.py +8（HS/RS/service sub/iat 对齐/exp 严格/空 secret 双 guard/畸形 token/PyJWT 库层空 key 拒绝/Kling 签发回环互验）+test_deep_reliability_r42.py +2（jitter 默认 off 精确线性/非零带内抖动）；既有 6 测试文件 jose 铸 token×PyJWT 验=跨库互验资产保留（python-deps.json 保证环境在位，UC 换核后改纯内部铸）。全量 1978 例 1976 绿（2 红甄别：REL 撤名登记自愈+probe_extras 并行存量归其收口）。
+
 ## [1.267.0] - 2026-12-15
 
 ### 探针值检查插槽标准件收归（r345·census 观测值检查构造器族补完）

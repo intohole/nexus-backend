@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nexus-backend"
-version = "1.267.0"
+version = "1.268.0"
 description = "通用后端中间件框架 - 与ironman平行的非LLM后端能力集"
 requires-python = ">=3.10"
 dependencies = [
@@ -14,7 +14,7 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.0.53",
     "aiosqlite>=0.22.1",
     "httpx>=0.28.1",
-    "python-jose[cryptography]>=3.5.0",
+    "pyjwt>=2.15.0",
     "starlette>=1.6.0",
     "python-multipart>=0.0.32",
     "pyyaml>=6.0.3",
