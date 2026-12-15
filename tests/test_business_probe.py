@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 import nexus.business_probe as bp
 import nexus.probe_extras as _pe
+import nexus.probe_ledger as _pl
 from nexus import build_probe_runner, register_probe_endpoints
 from nexus.probe_extras import record_send_outcome
 
@@ -330,7 +331,7 @@ def test_probe_v2_send_ledger_ok_not_fail(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr("nexus.business_probe.get_notify_client", lambda: _Client())
     os.environ["SERVICE_TOKEN"] = "t"
     try:
-        _pe._send_ledger.pop("demo", None)
+        _pl._send_ledger.pop("demo", None)
         record_send_outcome("demo", ok=True, notify_id=1627, detail="sent")
         data = _get(_app(llm=False, notify=True))
         notify = data["checks"]["notify"]
@@ -339,7 +340,7 @@ def test_probe_v2_send_ledger_ok_not_fail(monkeypatch: pytest.MonkeyPatch) -> No
         assert notify["evidence"]["last_send"]["ok"] is True
     finally:
         os.environ.pop("SERVICE_TOKEN", None)
-        _pe._send_ledger.pop("demo", None)
+        _pl._send_ledger.pop("demo", None)
 
 
 def test_probe_v2_send_ledger_fail_flips_notify(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -363,7 +364,7 @@ def test_probe_v2_send_ledger_fail_flips_notify(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr("nexus.business_probe.get_notify_client", lambda: _Client())
     os.environ["SERVICE_TOKEN"] = "t"
     try:
-        _pe._send_ledger.pop("demo", None)
+        _pl._send_ledger.pop("demo", None)
         record_send_outcome("demo", ok=False, detail="401 unauthorized")
         data = _get(_app(llm=False, notify=True))
         notify = data["checks"]["notify"]
@@ -372,7 +373,7 @@ def test_probe_v2_send_ledger_fail_flips_notify(monkeypatch: pytest.MonkeyPatch)
         assert data["overall"] == "fail"
     finally:
         os.environ.pop("SERVICE_TOKEN", None)
-        _pe._send_ledger.pop("demo", None)
+        _pl._send_ledger.pop("demo", None)
 
 
 def test_probe_v2_scheduler_per_job_failing() -> None:

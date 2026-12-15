@@ -1,28 +1,28 @@
 {
   "说明": {
     "用途": "全工作区后端(requirements.txt/pyproject.toml)统一引用的公共Python包版本,作为唯一事实来源。新增/升级公共包版本必须先更新此文件,再统一同步所有项目,并运行 check_python_deps.py 校验全工作区一致性。",
-    "基线": "2026-10-20 全舰队依赖统一: 以共享开发虚拟环境(.venv, 9-23起)与edge-03线上venv312共同验证的新版本线为权威(fastapi 0.141.1系),终结edge-01/02/04旧线(0.115.6系)与edge-03新线的生产分裂。2026-10-26 r132: ironman-llm 条目移除——editable 中间件版本由各仓 pyproject 单源管理(managed_deps 门禁广播, pip 元数据与实装解耦), 本清单只管公共三方包。",
+    "基线": "2026-10-20 全舰队依赖统一: 以共享开发虚拟环境(.venv, 9-23起)与edge-03线上venv312共同验证的新版本线为权威(fastapi 0.141.1系),终结edge-01/02/04旧线(0.115.6系)与edge-03新线的生产分裂。2026-10-26 r132: ironman-llm 条目移除——editable 中间件版本由各仓 pyproject 单源管理(managed_deps 门禁广播, pip 元数据与实装解耦), 本清单只管公共三方包。2026-12-15 全舰队依赖统一第二轮: fastapi 0.168.1系新线(硬门槛 Python>=3.11, WisePath/codeBlock requires-python 已同步>=3.11); sqlalchemy 2.1.10 全仓强制[asyncio] extra(2.1起greenlet不再默认安装,裸包在aiosqlite异步栈MissingGreenlet); mcp 2.3.0 破坏性迁移已四仓落地(beeMemory/suki/arcade/nexus-agent, FastMCP→MCPServer+session_manager.run()+TransportSecuritySettings); akshare 判留1.18.81(1.20有273+接口改名breaking, goldenStock 9调用点待专项改造轮); sse-starlette 3.8.0(4.0.0当日新发观察期后平移); passlib 1.9.6 修复bcrypt 5.x兼容病; chardet 钉5.2.0上限(readability-lxml 0.9 约束 chardet<6)。全仓测试绿后本清单为权威, miniDeploy提交门禁继续拦截漂移。",
     "同步纪律": "升级流程: 改此清单 -> check_python_deps.py 全绿 -> 各仓requirements/pyproject同步 -> 全新venv抽样实测 -> 各节点venv312收敛升级。2026-10-26 r132 起公共包版本校验接入 miniDeploy 提交门禁(check_standards.py), 漂移在提交期即拦。"
   },
   "deps": {
     "fastapi": {
-      "version": "0.141.1"
+      "version": "0.168.1"
     },
     "uvicorn[standard]": {
-      "version": "0.53.0",
+      "version": "0.57.0",
       "base": "uvicorn"
     },
     "starlette": {
       "version": "1.6.0"
     },
     "pydantic": {
-      "version": "2.13.5"
+      "version": "2.14.4"
     },
     "pydantic-settings": {
-      "version": "2.15.0"
+      "version": "2.16.4"
     },
     "sqlalchemy[asyncio]": {
-      "version": "2.0.53",
+      "version": "2.1.10",
       "base": "sqlalchemy"
     },
     "aiosqlite": {
@@ -32,34 +32,34 @@
       "version": "3.5.6"
     },
     "httpx": {
-      "version": "0.28.1"
+      "version": "0.29.0"
     },
     "pyyaml": {
-      "version": "6.0.3",
+      "version": "6.0.5",
       "base": "pyyaml"
     },
     "python-multipart": {
-      "version": "0.0.32"
+      "version": "0.0.34"
     },
     "python-jose[cryptography]": {
       "version": "3.5.0",
       "base": "python-jose"
     },
     "pyjwt": {
-      "version": "2.15.0",
+      "version": "2.15.1",
       "base": "pyjwt"
     },
     "cryptography": {
-      "version": "50.0.1"
+      "version": "51.0.1"
     },
     "python-dotenv": {
-      "version": "1.2.3"
+      "version": "1.2.4"
     },
     "email-validator": {
-      "version": "2.3.0"
+      "version": "2.4.0"
     },
     "loguru": {
-      "version": "0.7.2"
+      "version": "0.8.0"
     },
     "jinja2": {
       "version": "3.1.6",
@@ -70,13 +70,13 @@
       "base": "apscheduler"
     },
     "croniter": {
-      "version": "6.2.4"
+      "version": "8.0.0"
     },
     "cachetools": {
       "version": "7.2.0"
     },
     "sse-starlette": {
-      "version": "3.4.11"
+      "version": "3.8.0"
     },
     "jsonschema": {
       "version": "4.26.0"
@@ -85,13 +85,13 @@
       "version": "3.0.4"
     },
     "mcp": {
-      "version": "1.30.0"
+      "version": "2.3.0"
     },
     "websockets": {
-      "version": "17.1"
+      "version": "17.4"
     },
     "aiosmtplib": {
-      "version": "5.1.2"
+      "version": "5.1.3"
     },
     "slowapi": {
       "version": "0.1.10"
@@ -100,17 +100,17 @@
       "version": "9.1.4"
     },
     "passlib[bcrypt]": {
-      "version": "1.7.4",
+      "version": "1.9.6",
       "base": "passlib"
     },
     "bcrypt": {
-      "version": "5.0.0"
+      "version": "5.1.0"
     },
     "python-dateutil": {
-      "version": "2.9.0.post0"
+      "version": "4.0.0"
     },
     "pytz": {
-      "version": "2026.2"
+      "version": "2026.6"
     },
     "psutil": {
       "version": "7.2.2"
@@ -119,10 +119,10 @@
       "version": "13.0.0"
     },
     "numpy": {
-      "version": "2.5.3"
+      "version": "2.5.5"
     },
     "pandas": {
-      "version": "3.0.6"
+      "version": "3.1.2"
     },
     "scipy": {
       "version": "1.18.0"
@@ -137,16 +137,16 @@
       "version": "3.3.0"
     },
     "networkx": {
-      "version": "3.6.1"
+      "version": "3.7"
     },
     "aiohttp": {
-      "version": "3.14.4"
+      "version": "3.14.5"
     },
     "beautifulsoup4": {
       "version": "4.15.0"
     },
     "trafilatura": {
-      "version": "2.1.0"
+      "version": "2.4.0"
     },
     "python-docx": {
       "version": "1.2.0"
@@ -161,16 +161,16 @@
       "version": "1.18.81"
     },
     "baostock": {
-      "version": "0.9.3"
+      "version": "0.9.4"
     },
     "jieba": {
       "version": "0.42.1"
     },
     "markitdown": {
-      "version": "0.1.7"
+      "version": "0.1.10"
     },
     "pycrdt": {
-      "version": "0.14.5"
+      "version": "0.14.13"
     },
     "python-pptx": {
       "version": "1.0.2"
@@ -179,14 +179,14 @@
       "version": "3.1.5"
     },
     "playwright": {
-      "version": "1.63.0"
+      "version": "1.66.0"
     },
     "pytest": {
-      "version": "9.1.1"
+      "version": "9.2.0"
     },
     "pytest-asyncio": {
-      "version": "1.4.0"
+      "version": "1.5.0"
     }
   },
-  "ignore_paths": []
+  "ignore_paths": [".v2c/", "sharpen/out/"]
 }
