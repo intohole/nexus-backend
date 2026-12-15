@@ -223,14 +223,15 @@ async def recall_context(
         payload, self_app=self_app, user_id=uid, budget_chars=budget_chars,
         header=header, footer=footer
     )
-    _cite_fire_and_forget(sdk, payload, text)
+    cite_fire_and_forget(sdk, payload, text)
     return text
 
 
-def _cite_fire_and_forget(sdk: object, payload: dict, rendered: str) -> None:
-    """渲染即引用回写（r33 有效性闭环第一档）：渲染非空且响应带 event_id 时
-    异步回写 recall_events.cited。读数语义=「被组装进注入块」而非「模型真用了」
-    （如实声明）；任何失败静默吞掉，绝不影响注入主路径。"""
+def cite_fire_and_forget(sdk: object, payload: dict, rendered: str) -> None:
+    """渲染即引用回写（r33 有效性闭环第一档；12-15 公开化供分步渲染宿主接）：
+    渲染非空且响应带 event_id 时异步回写 recall_events.cited。读数语义=
+    「被组装进注入块」而非「模型真用了」（如实声明）；任何失败静默吞掉，
+    绝不影响注入主路径。"""
     event_id = payload.get("event_id")
     if not event_id or not rendered:
         return
@@ -258,6 +259,7 @@ def empty_reason_of(payload: dict) -> str:
 
 
 __all__ = [
+    "cite_fire_and_forget",
     "empty_reason_of",
     "recall_context",
     "recall_payload",
