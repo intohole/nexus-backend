@@ -35,6 +35,9 @@ _LEAK_PHRASES: tuple[str, ...] = (
 _INTERNAL_LABEL_RE: re.Pattern[str] = re.compile(
     r"[（(]?(?:内部|底层|后台)[)）]?\s*(?:函数|接口|方法|工具)[名]?\s*[:：]?\s*[A-Za-z_][A-Za-z0-9_]*"
 )
+# Markdown 代码块/行内代码保护：清洗期先占位，避免函数名/多余空格/标点折叠污染代码体
+# （富文本终答常含代码与表格，代码内的 snake_case、缩进、连续符号必须原样保留）。
+_CODE_FENCE_RE: re.Pattern[str] = re.compile(r"```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`")
 _DEFINITELY_TRACE_RE: re.Pattern[str] = re.compile(
     r"(功能|工具|能力|接口)[\u4e00-\u9fa5A-Za-z0-9_()（）]{0,20}(专门|主要)?用于"
     r"|(专门|主要)?用于(获取|查询|展示|处理)"
@@ -61,6 +64,7 @@ def _strip_trace_lines(text: str) -> str:
     for line in text.split("\n"):
         stripped: str = line.strip()
         if not stripped:
+            out.append(line)
             continue
         if _DEFINITELY_TRACE_RE.search(stripped):
             continue
@@ -116,21 +120,31 @@ def sanitize_platform_text(text: str) -> str:
     - 工具函数名(get_stock_price / goldenstock_market_overview / build_score_school_data)
     - 内部注入/差异提示话术("不在本次注入"等)
     - "内部函数 xxx"式标签
+
+    Markdown 保真：清洗只作用于泄漏词与多余空白，绝不折叠换行、段落与行首缩进，
+    代码块/行内代码整体占位保护，确保富文本（标题/列表/表格/代码）渲染不被破坏。
     """
     if not text or not text.strip():
         return text
-    cleaned: str = sanitize_agent_output(text)
+    code_blocks: List[str] = []
+
+    def _stash_code(match: re.Match[str]) -> str:
+        code_blocks.append(match.group(0))
+        return f"\u0000NXCODE{len(code_blocks) - 1}\u0000"
+
+    cleaned: str = _CODE_FENCE_RE.sub(_stash_code, text)
+    cleaned = sanitize_agent_output(cleaned)
     cleaned = _FUNC_LIKE_RE.sub("", cleaned)
     for phrase in _LEAK_PHRASES:
         cleaned = cleaned.replace(phrase, "")
     cleaned = _INTERNAL_LABEL_RE.sub("", cleaned)
     cleaned = cleaned.replace("『』", "").replace("「」", "")
     cleaned = re.sub(r"(?<=[，,。.、；;:：])\s*[」』]", "", cleaned)
-    cleaned = re.sub(r"[」』，,。.、；;:：\s]{2,}", " ", cleaned)
-    cleaned = re.sub(r"(?<=[」』，,。.、；;:：\s])(?:的|为)(?=[」』，,。.、；;:：\s])", "", cleaned)
+    cleaned = re.sub(r"([」』，,。;；:：])\1+", r"\1", cleaned)
     cleaned = re.sub(r"[\u3002\uff0c\uff1b\uff1a\uff01\uff1f，,。.;；:]{2,}", lambda m: m.group(0)[-1], cleaned)
-    cleaned = re.sub(r" +", " ", cleaned)
+    cleaned = re.sub(r"(?<=\S) {2,}(?=\S)", " ", cleaned)
     cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    cleaned = re.sub(r"\u0000NXCODE(\d+)\u0000", lambda m: code_blocks[int(m.group(1))], cleaned)
     return cleaned.strip()
 
 __all__ = ["sanitize_text_stream"]
