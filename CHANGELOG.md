@@ -2,6 +2,14 @@
 
 # Changelog
 
+## [1.272.1] - 2026-12-21
+
+### 自动化任务可复用脚手架上收（nexus.automation.scaffold）
+
+- **feat(automation)**: 新增 `nexus/automation/scaffold/`——规则/运行模型 `AutomationRuleMixin`/`AutomationRunMixin`、排程计算与到期扫描 `compute_next_run`/`execute_rule`/`scan_due_rules`、通用规则/运行 CRUD、通用 `build_automation_router` Router 工厂（模型/引擎/认证/会话/响应全注入，不绑定业务）。中间件仍不建表不碰业务数据：规则表由业务子类化 Mixin 建、Action 由业务实现。
+- **chore(deps)**: `ironman-llm` 钉版 0.83.1→0.85.0，对齐平台 managed_deps 规范（节点 venv312 实装 0.85.0），解除提交门禁漂移。
+- 守底：`tests/test_automation_scaffold.py` 4 例（排程/Mixin 列/Router 工厂装配/序列化）。
+
 ## [1.272.0] - 2026-12-21
 
 ### LLM 取证全链可观测（r351·request_id 贯穿取证行）

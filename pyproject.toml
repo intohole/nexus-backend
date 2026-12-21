@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nexus-backend"
-version = "1.272.0"
+version = "1.272.1"
 description = "通用后端中间件框架 - 与ironman平行的非LLM后端能力集"
 requires-python = ">=3.11"
 dependencies = [
@@ -18,7 +18,7 @@ dependencies = [
     "starlette>=1.6.0",
     "python-multipart>=0.0.34",
     "pyyaml>=6.0.5",
-    "ironman-llm==0.83.1",
+    "ironman-llm==0.85.0",
     "apscheduler>=3.11.3",
     "croniter>=8.0.0",
 ]
