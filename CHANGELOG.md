@@ -2,6 +2,14 @@
 
 # Changelog
 
+## [1.269.0] - 2026-12-21
+
+### 判官维度健康原语晋升（arcade r204·恒定装饰分体检通用化）
+
+- **feat(judge_health)［新模块 nexus.judge_health］**: 零 LLM 纯函数三件套自 arcade `services/judge_health.py` 晋升——`dimension_histogram`（逐维取值直方图，bool/非 int 脏值跳过）、`degenerate_dimensions`（任一单桶占比 ≥ `dominant_share` 默认 0.80 即退化，reason 区分恒定/近恒定满分/近满分偏置/近恒定偏置(n)/近恒定零分，阈值与 `max_score` 全关键字参数可覆盖）、`dimension_discrimination`（distinct/mean/var + 行内 `_failed` 标记算通过-失败均值差 delta，低方差或单取值且样本够 `flat=True` 指认死维）。适用面=任意「多维多档 0-N 评分」判官（arcade 七维游戏评审生产实证：3D polish n=33 分布 {0:3,1:29,2:1}、88% 挤 1、通过-失败 delta 0.16 但 flat=True 的真死维；smartCode arch_judge 五维为第二消费者）。
+- **refactor(arcade)［薄壳保面］**: `arcade_app.services.judge_health` 改为从本模块显式 re-export 的薄壳，`perf_stats`/`test_r202`/`test_r203` 导入面与行为零变化；arcade 侧阈值口径与生产解读留业务层。
+- 守底：`tests/test_judge_health.py` +13（直方图计数/脏值跳过/恒定/中档偏置/近零/近满分/样本不足/自定义阈值与 max_score/死维与活维区分度/通过-失败 delta/缺 `_failed` 时 delta=None）；arcade 侧 r202/r203/r204 全套回归绿。
+
 ## [1.268.0] - 2026-12-15
 
 ### 认证底座 PyJWT 换核+停维护库退役（r347·CVE-2026-120459 面收敛）
