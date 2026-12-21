@@ -2,6 +2,14 @@
 
 # Changelog
 
+## [1.271.0] - 2026-12-21
+
+### LLM 全量取证层收归（r350·nexus.llm_trace·arcade 薄壳）
+
+- **feat(llm_trace)［新模块 nexus.llm_trace］**: 通用 LLM 全量取证层——逐笔落盘 prompt/system/消息/响应/工具调用/账单/错误到 `{root}/{day}/{scope}.jsonl`；落盘根、scope 分桶字段名、体积帽、字段软帽、保留期全可 `configure`；images 不落正文（mime/字节/sha1 + 内容寻址 blob）、错误独立 `.err.jsonl` 永不丢、超体积帽滚动分片 `.prev`、`sweep/sweep_async` 保留期清扫、写入 fail-open。公开面：`configure/set_scope/trace_scope/set_attempt/set_stage/trace_stage/image_meta/record/tail_lines/read_traces/sweep/sweep_async`。
+- **refactor(arcade)［薄壳保面］**: arcade `arcade_app.infra.llm_trace`（328 行存储核心）→ 薄壳，核心单源 nexus.llm_trace；保留 `settings.TRACE_DIR` 落盘根 + `gid` 分桶语义 + `_dir/MAX_FILE_BYTES/FIELD_CAP_CHARS/RETENTION_DAYS` 测试钩子（调用前 `_sync()` 下发），四出口（JSON/文本/视觉/委派）与 entry 形状零变化。
+- 守底: nexus `tests/test_llm_trace.py` 7 例（record/read·scope 分桶与文件·error 独立文件·tail·image 不落载荷·超帽滚动·sweep）+ arcade `test_r107_llm_trace` 7 例全绿；**arcade 全量 2137 绿零回归**；prompt-face 快照受控重生成（仅撤 llm_trace 字符串指纹条目）。
+
 ## [1.270.0] - 2026-12-21
 
 ### 通用持久化原语收归（r348·nexus.storage·arcade atomic_io/jsonl_store 换核）
