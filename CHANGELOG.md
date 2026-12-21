@@ -2,6 +2,13 @@
 
 # Changelog
 
+## [1.272.0] - 2026-12-21
+
+### LLM 取证全链可观测（r351·request_id 贯穿取证行）
+
+- **feat(llm_trace)［request_id 关联］**: `nexus.llm_trace.record` 自动为每笔取证行附加当前 `request_id`（默认取 `nexus.context.get_request_id`，可用 `configure(request_id_provider=...)` 覆盖）；无请求语境则不附加（零污染）。打通「HTTP 请求 → LLM 调用 → 取证行」全链可追，是 O7 观测面收口。arcade 薄壳自动继承，无需改动。
+- 守底：`tests/test_llm_trace` 新增 3 例（provider 覆盖 / 从 nexus.context 取值 / 缺失不附加），共 10 例全绿；arcade `test_r107` 7 例零回归（request_id 为附加字段，不改既有 entry 形状）。
+
 ## [1.271.0] - 2026-12-21
 
 ### LLM 全量取证层收归（r350·nexus.llm_trace·arcade 薄壳）

@@ -15,6 +15,7 @@ def trace_root(tmp_path):
     t.set_scope(0)
     yield tmp_path
     t._root = None
+    t._request_id_provider = None
     t.configure(scope_field="scope", retention_days=t.RETENTION_DAYS,
                 max_file_bytes=t.MAX_FILE_BYTES, field_cap_chars=t.FIELD_CAP_CHARS)
     t.set_scope(0)
@@ -97,3 +98,31 @@ def test_sweep_removes_expired(trace_root):
     fresh.mkdir(parents=True)
     assert t.sweep(retention_days=7) == 1
     assert not old.exists() and fresh.exists()
+
+
+def test_request_id_attached_via_provider(trace_root):
+    t.configure(root=trace_root, request_id_provider=lambda: "rid-abc")
+    t.set_scope(1)
+    t.record("c", "json", "t", prompt="p")
+    assert t.read_traces(1)[0]["request_id"] == "rid-abc"
+
+
+def test_request_id_from_nexus_context(trace_root):
+    from nexus.context import set_request_context
+
+    set_request_context(request_id="ctx-9")
+    try:
+        t.set_scope(2)
+        t.record("c", "json", "t", prompt="p")
+        assert t.read_traces(2)[0]["request_id"] == "ctx-9"
+    finally:
+        set_request_context(request_id="")
+
+
+def test_no_request_id_when_absent(trace_root):
+    from nexus.context import set_request_context
+
+    set_request_context(request_id="")
+    t.set_scope(4)
+    t.record("c", "json", "t", prompt="p")
+    assert "request_id" not in t.read_traces(4)[0]

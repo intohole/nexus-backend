@@ -35,6 +35,7 @@ _scope_field = "scope"
 _retention_days = RETENTION_DAYS
 _max_bytes = MAX_FILE_BYTES
 _field_cap = FIELD_CAP_CHARS
+_request_id_provider: Callable[[], str] | None = None
 
 _scope: ContextVar[object] = ContextVar("nexus_trace_scope", default=0)
 _attempt: ContextVar[int] = ContextVar("nexus_trace_attempt", default=-1)
@@ -49,8 +50,9 @@ def configure(
     retention_days: int | None = None,
     max_file_bytes: int | None = None,
     field_cap_chars: int | None = None,
+    request_id_provider: Callable[[], str] | None = None,
 ) -> None:
-    global _root, _scope_field, _retention_days, _max_bytes, _field_cap
+    global _root, _scope_field, _retention_days, _max_bytes, _field_cap, _request_id_provider
     if root is not None:
         _root = root
     if scope_field is not None:
@@ -61,6 +63,20 @@ def configure(
         _max_bytes = int(max_file_bytes)
     if field_cap_chars is not None:
         _field_cap = int(field_cap_chars)
+    if request_id_provider is not None:
+        _request_id_provider = request_id_provider
+
+
+def _current_request_id() -> str:
+    provider = _request_id_provider
+    try:
+        if provider is not None:
+            return str(provider() or "")
+        from nexus.context import get_request_id
+
+        return str(get_request_id() or "")
+    except Exception:
+        return ""
 
 
 def _dir() -> Path:
@@ -188,6 +204,9 @@ def record(
         "face": face,
         "task_type": task_type,
     }
+    rid = _current_request_id()
+    if rid:
+        entry["request_id"] = rid
     if prompt:
         entry["prompt"] = _field(prompt, day)
     if system:
