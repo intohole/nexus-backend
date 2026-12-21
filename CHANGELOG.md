@@ -2,6 +2,15 @@
 
 # Changelog
 
+## [1.270.0] - 2026-12-21
+
+### 通用持久化原语收归（r348·nexus.storage·arcade atomic_io/jsonl_store 换核）
+
+- **feat(storage)［新模块 nexus.storage］**: 新增跨仓横切持久化原语四名——`atomic_write_text(path, text)`、`atomic_write_bytes(path, data)`（`_atomic_write` 共用 tmp+os.replace，进程被杀不留半截文件）、`read_jsonl(path, tail=None)`（尾行读取·坏行/空行跳过·tail 按原始行截断与旧 `read_rows` 语义逐字节一致）、`write_jsonl(path, rows)`（整库原子回写）。零业务语义，直接 import 消费，禁再手搓 tmp+os.replace。
+- **chore(deps)［依赖基线回灌］**: 本仓 pyproject 声明对齐 `python-deps.json` 唯一事实源（fastapi 0.168.1/pydantic 2.14.4/pydantic-settings 2.16.4/sqlalchemy[asyncio] 2.1.10/httpx 0.29.0/pyjwt 2.15.1/python-multipart 0.0.34/pyyaml 6.0.5/croniter 8.0.0/loguru 0.8.0）+ ironman-llm==0.83.1（managed_deps 平台规范）+ requires-python>=3.11（fastapi 0.168.1 硬门槛）；修复 r348 基线推新后本仓 pyproject 未回灌导致的提交门禁硬阻断。
+- **refactor(arcade)［薄壳保面·行为单源］**: arcade `arcade_app.infra.atomic_io`（29 行 tmp+replace 实现）与 `arcade_app.infra.jsonl_store`（34 行读写核）改为 nexus.storage 的显式 re-export 薄壳，`atomic_write_text` / `read_rows` / `save_rows` 三名 import 面与行为零变化；4 处 atomic 消费方（exemplar_lib/eval_cases/elite_lib/jsonl_store）与 3 处 jsonl 消费方（crystallize/dreaming/failure_memory）零改动。
+- 守底：`tests/test_storage.py`（文本/字节原子写回环·JSONL 读写回环·尾行+坏行+空行跳过·缺失文件空表·成功不残留 tmp）+ `tests/test_version_single_source.py`（pyproject==CHANGELOG 顶段版本）。包根 `_REEXPORTS` 金集未动（storage 走子模块面，不占钉面，`test_init_reexport_progressive` 绿）。
+
 ## [1.269.0] - 2026-12-21
 
 ### 判官维度健康原语晋升（arcade r204·恒定装饰分体检通用化）

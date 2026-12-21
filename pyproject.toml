@@ -4,29 +4,29 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nexus-backend"
-version = "1.269.0"
+version = "1.270.0"
 description = "通用后端中间件框架 - 与ironman平行的非LLM后端能力集"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
-    "fastapi>=0.141.1",
-    "pydantic>=2.13.5",
-    "pydantic-settings>=2.15.0",
-    "sqlalchemy[asyncio]>=2.0.53",
+    "fastapi>=0.168.1",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.10",
     "aiosqlite>=0.22.1",
-    "httpx>=0.28.1",
-    "pyjwt>=2.15.0",
+    "httpx>=0.29.0",
+    "pyjwt>=2.15.1",
     "starlette>=1.6.0",
-    "python-multipart>=0.0.32",
-    "pyyaml>=6.0.3",
-    "ironman-llm==0.82.0",
+    "python-multipart>=0.0.34",
+    "pyyaml>=6.0.5",
+    "ironman-llm==0.83.1",
     "apscheduler>=3.11.3",
-    "croniter>=6.2.4",
+    "croniter>=8.0.0",
 ]
 
 [project.optional-dependencies]
-loguru = ["loguru>=0.7.2"]
+loguru = ["loguru>=0.8.0"]
 excel = ["openpyxl>=3.1.5"]
-all = ["loguru>=0.7.2", "openpyxl>=3.1.5"]
+all = ["loguru>=0.8.0", "openpyxl>=3.1.5"]
 
 [tool.setuptools.packages.find]
 where = ["."]

@@ -1,7 +1,8 @@
 # Knowledge Index
-> Global | Updated: 2026-12-10 | Total: 9 entries
+> Global | Updated: 2026-12-21 | Total: 10 entries
 
 ## bestpractice
+- bp-storage-atomic-jsonl-primitive | 原子写(tmp+os.replace)与JSONL尾部读/整库回写是无业务语义跨仓原语；收归判据=≥2应用同构手搓(miniDeploy/smartCode/arcade均有os.replace)非文件名像基建；消费仓只留re-export薄壳；read_jsonl tail按原始行截断(含空/坏行)再过滤，与旧read_rows逐字节对表 | 2026-12-21
 - bp-circuit-backpressure-lift | 薄壳保留 API 面+delegate 平台原语+捕平台异常转业务异常三件套，clock 必须经 lambda 延迟求值保 monkeypatch 兼容；消费侧连续 OPEN 退避 2^n 封顶 4 倍治窗尾探测循环，恢复延迟只牺牲一个窗长 | 2026-12-10
 - bp-minideploy-deploy-vs-restart-nexus-editable | miniDeploy返回deploy成功仅表示代码/配置更新，进程可能未重启（手册明示须核对pid）；nexus-backend以pip install -e指向master的~/workspace/nexus-backend，库改动生效=master git pull+应用进程重启 | 2026-10-08
 - bp-notify-batch-send |  | 
