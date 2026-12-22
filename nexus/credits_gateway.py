@@ -130,6 +130,25 @@ class GatewayBillingMixin:
                 code="INSUFFICIENT_CREDITS",
                 details=details,
             )
+        if result.reason == "lite_grace":
+            from nexus.credits import CreditsInsufficientError
+
+            raw = result.raw or {}
+            grace_details: dict = {
+                "code": "INSUFFICIENT_CREDITS",
+                "balance": result.balance,
+                "cost": result.cost,
+                "charge_mode": result.charge_mode or mode,
+                "wallet_url": "/user-center.html#wallet",
+            }
+            for key in ("recovery", "overdraft", "list_cost"):
+                if key in raw:
+                    grace_details[key] = raw[key]
+            raise CreditsInsufficientError(
+                "积分余额不足（轻量模型免费保障已关闭），请充值后继续使用",
+                code="INSUFFICIENT_CREDITS",
+                details=grace_details,
+            )
 
     @classmethod
     def gateway_feature(cls, kind: str) -> str:

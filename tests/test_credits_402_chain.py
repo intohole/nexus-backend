@@ -74,6 +74,20 @@ async def test_gateway_preflight_passes_recovery_through(service, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_gateway_preflight_blocks_lite_grace(service, monkeypatch):
+    sdk = FakeSdk(precheck_result={"success": True, "data": {
+        "allowed": True, "cost": 0, "list_cost": 15, "balance": 0,
+        "charge_mode": "trial", "reason": "lite_grace",
+    }})
+    monkeypatch.setattr(service, "_sdk", lambda: sdk)
+    service._remember_charge_mode("trial")
+    with credits_user_scope(7), pytest.raises(CreditsInsufficientError) as exc_info:
+        await service.gateway_preflight("chat")
+    assert exc_info.value.details["code"] == "INSUFFICIENT_CREDITS"
+    assert exc_info.value.details["list_cost"] == 15
+
+
+@pytest.mark.asyncio
 async def test_charged_decorator_raises_structured_details(service, monkeypatch):
     sdk = FakeSdk({"success": False, "message": "免费体验额度已用完", "error_data": {
         "code": "overdraft_limit", "balance": 0,
