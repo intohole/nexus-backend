@@ -2,6 +2,14 @@
 
 # Changelog
 
+## [1.273.0] - 2026-12-23
+
+### scultaKit 素材语义 SDK 收归中间件（nexus.scultakit_sdk）
+
+- **feat(scultakit_sdk)**: 新增 `nexus/scultakit_sdk/` 高层语义客户端——`submit_asset(description)` 提交文字/图片描述给 scultaKit 异步素材任务（202 即返 task_id，不阻塞大模型执行），`get_asset_task/wait_asset` 轮询状态，`fetch_asset_glb/fetch_asset_preview` 取回 GLB/预览（GLB 完整性三件校验），`generate_asset` 组合便捷入口；公开面只暴露语义 `AssetTask/AssetRef/AssetResult/AssetAnnotation`，不暴露 DSL/prop/params 等底层实现细节。
+- 守底：`tests/test_scultakit_sdk.py` 12 例（寻址/discovery 回落/提交与 429/坏响应拒收/轮询与超时失败/GLB 截断拒收/组合入口/取消）。
+- **chore(deps)**: `ironman-llm` 钉版 0.85.0→0.87.0，对齐平台 managed_deps（ironman 0.87.0），解除提交门禁漂移。
+
 ## [1.272.1] - 2026-12-21
 
 ### 自动化任务可复用脚手架上收（nexus.automation.scaffold）
