@@ -69,15 +69,19 @@ class BrowserHubClient:
         self._timeout = timeout
         self._transport = transport
 
-    async def _post(self, path: str, payload: dict[str, Any]) -> dict:
+    async def _request(
+        self, method: str, path: str, payload: dict[str, Any] | None = None
+    ) -> dict:
         token = await get_service_token()
         headers = outbound_headers({"X-Service-Token": token} if token else None)
         async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
             try:
-                resp = await client.post(f"{self._base_url}{path}", json=payload, headers=headers)
+                resp = await client.request(
+                    method, f"{self._base_url}{path}", json=payload, headers=headers
+                )
             except httpx.HTTPError as exc:
                 raise BrowserHubError(f"browserhub 不可达: {exc}") from exc
-        if resp.status_code != 200:
+        if resp.status_code not in (200, 201):
             retry_after: Optional[int] = None
             queue_depth: Optional[int] = None
             if resp.status_code == 429:
@@ -93,7 +97,10 @@ class BrowserHubClient:
                 retry_after_ms=retry_after,
                 queue_depth=queue_depth,
             )
-        return resp.json()
+        return resp.json() if resp.content else {}
+
+    async def _post(self, path: str, payload: dict[str, Any]) -> dict:
+        return await self._request("POST", path, payload)
 
     async def snapshot(
         self,
@@ -210,6 +217,17 @@ class BrowserHubClient:
             payload["omit_background"] = omit_background
         return await self._post("/api/browser/v1/render", payload)
 
+    async def open_session(self, payload: dict[str, Any]) -> dict:
+        return await self._request("POST", "/api/browser/v1/sessions", payload)
+
+    async def act(self, session_id: str, payload: dict[str, Any]) -> dict:
+        return await self._request(
+            "POST", f"/api/browser/v1/sessions/{session_id}/act", payload
+        )
+
+    async def close_session(self, session_id: str) -> dict:
+        return await self._request("DELETE", f"/api/browser/v1/sessions/{session_id}")
+
 
 _client: Optional[BrowserHubClient] = None
 
@@ -237,6 +255,18 @@ async def render(html: str, **kwargs: object) -> dict:
     return await get_browser_client().render(html, **kwargs)
 
 
+async def open_session(payload: dict[str, Any]) -> dict:
+    return await get_browser_client().open_session(payload)
+
+
+async def act(session_id: str, payload: dict[str, Any]) -> dict:
+    return await get_browser_client().act(session_id, payload)
+
+
+async def close_session(session_id: str) -> dict:
+    return await get_browser_client().close_session(session_id)
+
+
 __all__ = [
     "BrowserHubClient",
     "BrowserHubError",
@@ -246,4 +276,7 @@ __all__ = [
     "aria",
     "extract",
     "render",
+    "open_session",
+    "act",
+    "close_session",
 ]

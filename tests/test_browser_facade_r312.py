@@ -135,6 +135,35 @@ def test_render_omits_unset_optionals():
     assert b'"settle_ms":300' in body
 
 
+def test_session_open_act_close_dispatch():
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path, request.read()))
+        if request.method == "DELETE":
+            return httpx.Response(200, json={"closed": True})
+        return httpx.Response(200, json={"session_id": "s1", "ok": True})
+
+    client = _client_with_transport(handler)
+    opened = asyncio_run(client.open_session(
+        {"url": "https://x.com", "viewport": {"width": 800, "height": 600}}))
+    asyncio_run(client.act("s1", {"action": "screenshot", "selector": "canvas", "return_bytes": True}))
+    asyncio_run(client.close_session("s1"))
+    assert opened["session_id"] == "s1"
+    assert seen[0][:2] == ("POST", "/api/browser/v1/sessions")
+    assert b'"url":"https://x.com"' in seen[0][2].replace(b" ", b"")
+    assert seen[1][:2] == ("POST", "/api/browser/v1/sessions/s1/act")
+    assert b'"selector":"canvas"' in seen[1][2].replace(b" ", b"")
+    assert seen[2][:2] == ("DELETE", "/api/browser/v1/sessions/s1")
+
+
+def test_session_module_aliases_exported():
+    import nexus.browser as nb
+
+    assert callable(nb.open_session) and callable(nb.act) and callable(nb.close_session)
+    assert {"open_session", "act", "close_session"} <= set(nb.__all__)
+
+
 def asyncio_run(coro):
     import asyncio
     return asyncio.run(coro)
