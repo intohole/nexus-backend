@@ -164,6 +164,27 @@ def test_session_module_aliases_exported():
     assert {"open_session", "act", "close_session"} <= set(nb.__all__)
 
 
+def test_ready_and_pool_stats_dispatch():
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path))
+        return httpx.Response(200, json={"ok": True})
+
+    client = _client_with_transport(handler)
+    asyncio_run(client.ready())
+    asyncio_run(client.pool_stats())
+    assert seen[0][:2] == ("GET", "/ready")
+    assert seen[1][:2] == ("GET", "/api/_internal/pool")
+
+
+def test_ready_pool_module_aliases():
+    import nexus.browser as nb
+
+    assert callable(nb.ready) and callable(nb.pool_stats)
+    assert {"ready", "pool_stats"} <= set(nb.__all__)
+
+
 def asyncio_run(coro):
     import asyncio
     return asyncio.run(coro)

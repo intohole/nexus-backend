@@ -228,6 +228,12 @@ class BrowserHubClient:
     async def close_session(self, session_id: str) -> dict:
         return await self._request("DELETE", f"/api/browser/v1/sessions/{session_id}")
 
+    async def ready(self) -> dict:
+        return await self._request("GET", "/ready")
+
+    async def pool_stats(self) -> dict:
+        return await self._request("GET", "/api/_internal/pool")
+
 
 _client: Optional[BrowserHubClient] = None
 
@@ -267,6 +273,14 @@ async def close_session(session_id: str) -> dict:
     return await get_browser_client().close_session(session_id)
 
 
+async def ready() -> dict:
+    return await get_browser_client().ready()
+
+
+async def pool_stats() -> dict:
+    return await get_browser_client().pool_stats()
+
+
 __all__ = [
     "BrowserHubClient",
     "BrowserHubError",
@@ -279,4 +293,6 @@ __all__ = [
     "open_session",
     "act",
     "close_session",
+    "ready",
+    "pool_stats",
 ]
