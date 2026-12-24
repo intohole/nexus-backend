@@ -228,3 +228,56 @@ def test_parse_asset_accepts_missing_optional_fields() -> None:
     assert asset.asset_id == "a1" and asset.annotations == ()
     assert client._parse_asset({"title": "x"}) is None
     assert base64.b64encode(_glb()).decode()
+
+
+def _transport_factory(handler):
+    import httpx
+
+    real = httpx.AsyncClient
+
+    def factory(*args: object, **kwargs: object):
+        kwargs.setdefault("transport", httpx.MockTransport(handler))
+        return real(*args, **kwargs)
+
+    return factory
+
+
+def test_get_bytes_follows_redirect(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    monkeypatch.setenv("SCULTAKIT_BASE_URL", "http://svc.test")
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.path)
+        if request.url.path == "/api/assets/a1/glb":
+            return httpx.Response(307, headers={"location": "/real/a1.glb"})
+        if request.url.path == "/real/a1.glb":
+            return httpx.Response(200, content=_glb())
+        return httpx.Response(404)
+
+    monkeypatch.setattr(client.httpx, "AsyncClient", _transport_factory(handler))
+    data = asyncio.run(client.fetch_asset_glb("a1"))
+    assert data == _glb()
+    assert "/real/a1.glb" in seen
+
+
+def test_request_follows_redirect_preserves_post(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    monkeypatch.setenv("SCULTAKIT_BASE_URL", "http://svc.test")
+    seen: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path))
+        if request.url.path == "/api/assets/tasks":
+            return httpx.Response(307, headers={"location": "/api/tasks"})
+        if request.url.path == "/api/tasks":
+            return httpx.Response(
+                202, json={"task_id": "t9", "status": "queued", "asset": None, "error": ""})
+        return httpx.Response(404)
+
+    monkeypatch.setattr(client.httpx, "AsyncClient", _transport_factory(handler))
+    task = asyncio.run(client.submit_asset("木箱"))
+    assert task.task_id == "t9" and task.status == "queued"
+    assert ("POST", "/api/tasks") in seen

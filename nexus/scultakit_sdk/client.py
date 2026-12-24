@@ -52,7 +52,7 @@ async def _request(
     if not url:
         raise AssetServiceUnavailable("素材服务地址不可用")
     try:
-        async with httpx.AsyncClient(timeout=timeout_s) as client:
+        async with httpx.AsyncClient(timeout=timeout_s, follow_redirects=True) as client:
             if method == "GET":
                 response = await client.get(f"{url}{path}")
             else:
@@ -68,7 +68,7 @@ async def _get_bytes(path: str, timeout_s: float = _GLB_TIMEOUT_S) -> bytes:
     if not url:
         raise AssetServiceUnavailable("素材服务地址不可用")
     try:
-        async with httpx.AsyncClient(timeout=timeout_s) as client:
+        async with httpx.AsyncClient(timeout=timeout_s, follow_redirects=True) as client:
             response = await client.get(f"{url}{path}")
     except httpx.HTTPError as exc:
         raise AssetServiceUnavailable(f"素材服务不可达：{type(exc).__name__}") from exc
