@@ -124,11 +124,16 @@ class LionIntegration:
             self._watcher = None
 
     def _invalidate_cache(self) -> None:
-        """变更命中即清空本地缓存快照（保留 last_good 供回源失败降级）。"""
-        if self._cache or self._cache_ts:
-            self._cache.clear()
-            self._cache_ts.clear()
-            logger.debug("Lion watch 变更，已清空本地配置缓存")
+        """变更命中即清空本地缓存快照与类型化业务配置状态（保留 last_good 供回源失败降级）。"""
+        self._cache.clear()
+        self._cache_ts.clear()
+        try:
+            from nexus import config_spec
+
+            config_spec.reset_business_config_state()
+        except Exception:
+            pass
+        logger.debug("Lion watch 变更，已清空本地配置缓存与 BusinessConfig 状态")
 
     def _record_usage(self, key: str) -> None:
         self._usage[key] = self._usage.get(key, 0) + 1

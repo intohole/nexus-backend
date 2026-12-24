@@ -118,3 +118,17 @@ async def test_aclose_stops_watcher(monkeypatch) -> None:
     await integ.aclose()
     assert captured["stopped"] is True
     assert integ._watcher is None
+
+
+@pytest.mark.asyncio
+async def test_invalidate_clears_business_config_state(monkeypatch) -> None:
+    from nexus import config_spec
+
+    calls = {"n": 0}
+
+    def _fake_reset() -> None:
+        calls["n"] += 1
+
+    monkeypatch.setattr(config_spec, "reset_business_config_state", _fake_reset)
+    LionIntegration()._invalidate_cache()
+    assert calls["n"] == 1
