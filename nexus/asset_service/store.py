@@ -252,10 +252,10 @@ class AssetStore:
         spec = self._specs.get(name)
         if spec is None:
             return None
-        try:
-            return await self.byte_store.get(f"{asset_id}/{spec.filename}")
-        except Exception:
-            return None
+        local = self.meta_root / asset_id / spec.filename
+        if local.is_file():
+            return local.read_bytes()
+        return None
 
     async def sign_url(self, asset_id: str, name: str, *, days: int | None = None) -> str | None:
         meta = self.load_meta(asset_id)
