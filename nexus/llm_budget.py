@@ -60,7 +60,7 @@ TASK_BUDGETS: dict[str, TaskBudget] = {
                          thinking=True, thinking_budget=2500),
     "research": TaskBudget(max_tokens=2000, temperature=0.3, output_mode=OutputMode.DEFAULT, thinking=False),
     "ppt": TaskBudget(max_tokens=3000, temperature=0.4, output_mode=OutputMode.JSON, thinking=False),
-    "three_d_write": TaskBudget(max_tokens=8000, temperature=0.4, output_mode=OutputMode.DEFAULT, thinking=False),
+    "three_d_write": TaskBudget(max_tokens=32000, temperature=0.4, output_mode=OutputMode.DEFAULT, thinking=False),
 }
 
 def resolve_effective_budget(
