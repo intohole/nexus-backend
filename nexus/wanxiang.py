@@ -132,6 +132,23 @@ class WanxiangClient:
             raise WanxiangError("万象重签返回异常")
         return body["data"]
 
+    async def delete(self, app_name: str, asset_id: str, *, user_id: str = "assets") -> bool:
+        """按资产 id 删除(连同全部变体)。幂等:404/已删返回 False,不抛。
+
+        供资产域内核在淘汰/删除资产时回收字节;失败调用方 best-effort 处理,
+        未删的字节由 wanxiang 每日孤儿清理/保留策略兜底。"""
+        token = await get_service_token()
+        headers = {"X-Service-Token": token, "X-App-Name": app_name, "X-User-Id": user_id or "assets"}
+        async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
+            resp = await client.delete(f"{self._base_url}/api/v1/assets/{asset_id}", headers=headers)
+        if resp.status_code in (200, 204):
+            return True
+        if resp.status_code == 404:
+            return False
+        detail = _detail(resp)
+        logger.warning("wanxiang delete failed: %s %s", resp.status_code, detail)
+        raise WanxiangError(f"万象删除失败: {detail}")
+
 
 def _detail(resp: httpx.Response) -> str:
     try:
