@@ -1,6 +1,8 @@
 """滑动窗口限流中间件：按客户端维度、路径前缀分档与豁免配置。"""
 from __future__ import annotations
 
+import asyncio
+import os
 import time
 from collections import defaultdict
 from typing import Awaitable, Callable, NamedTuple, Optional, Sequence
@@ -13,6 +15,56 @@ from nexus.config import NexusConfig, get_settings
 from nexus.logging import get_logger
 from nexus.rate_limit.keys import client_ip, resolve_client_id
 from nexus.rate_limit.window import SlidingWindow
+
+_LIVE_KEY: str = "http_rate_limit"
+_LIVE_INTERVAL_S: float = 60.0
+_LIVE_OVERRIDE: dict[str, int] = {}
+_live_started: bool = False
+_live_task: "asyncio.Task[None] | None" = None
+
+
+def _live_enabled() -> bool:
+    return os.getenv("NEXUS_HTTP_RATE_LIMIT_LIVE", "0").lower() in ("1", "true", "on", "yes")
+
+
+async def _refresh_live_limits() -> None:
+    from nexus.lion import get_business_config
+
+    try:
+        raw = await get_business_config(_LIVE_KEY)
+    except Exception:
+        return
+    if not isinstance(raw, dict) or not raw or raw.get("success") is False:
+        return
+    rpm = raw.get("requests_per_minute")
+    rph = raw.get("requests_per_hour")
+    if isinstance(rpm, int) and rpm > 0:
+        _LIVE_OVERRIDE["rpm"] = rpm
+    if isinstance(rph, int) and rph >= 0:
+        _LIVE_OVERRIDE["rph"] = rph
+
+
+async def _live_loop() -> None:
+    while True:
+        await _refresh_live_limits()
+        await asyncio.sleep(_LIVE_INTERVAL_S)
+
+
+def _ensure_live_refresh() -> None:
+    global _live_started, _live_task
+    if _live_started or not _live_enabled():
+        return
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    _live_started = True
+    _live_task = loop.create_task(_live_loop())
+
+
+def reset_live_override() -> None:
+    _LIVE_OVERRIDE.clear()
+
 
 
 class PathRule(NamedTuple):
@@ -88,6 +140,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             if path.startswith(rule.prefix):
                 return rule
         return None
+
+    def _effective_limits(self, rule: Optional[PathRule]) -> tuple[int, int]:
+        if rule is not None:
+            return rule.requests_per_minute, rule.requests_per_hour
+        return _LIVE_OVERRIDE.get("rpm", self._rpm), _LIVE_OVERRIDE.get("rph", self._rph)
 
     def _bucket(self, scope_key: str, client_id: str, max_requests: int) -> SlidingWindow:
         key: tuple[str, str] = (scope_key, client_id)
@@ -174,6 +231,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
+        _ensure_live_refresh()
         if request.method == "OPTIONS":
             return await call_next(request)
 
@@ -190,8 +248,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         rule: Optional[PathRule] = self._match_rule(path)
         scope_key: str = rule.prefix if rule else ""
-        rpm: int = rule.requests_per_minute if rule else self._rpm
-        rph: int = rule.requests_per_hour if rule else self._rph
+        rpm, rph = self._effective_limits(rule)
 
         if rpm > 0:
             minute_window: SlidingWindow = self._bucket(scope_key, client_id, rpm)
