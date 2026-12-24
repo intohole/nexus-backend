@@ -7,6 +7,7 @@ import time
 from typing import TYPE_CHECKING, Optional
 
 from nexus.config import NexusConfig, get_settings
+from nexus.lion_watch import LionWatcher
 from nexus.logging import get_logger
 
 if TYPE_CHECKING:
@@ -71,6 +72,7 @@ class LionIntegration:
         self._lion_sdk: Optional["LionSDK"] = None
         self._usage: dict[str, int] = {}
         self._usage_task: Optional[asyncio.Task[None]] = None
+        self._watcher: Optional[LionWatcher] = None
 
     def _get_lion_sdk(self) -> "LionSDK":
         """惰性创建共享 LionSDK：连接池跨 fetch 复用，避免每次拉配置重建 TCP 连接。"""
@@ -91,12 +93,42 @@ class LionIntegration:
 
     async def aclose(self) -> None:
         """关闭共享连接池（应用 shutdown 时调用）；下次 fetch 自动重建。"""
+        if self._watcher is not None:
+            await self._watcher.stop()
+            self._watcher = None
         if self._usage_task is not None:
             self._usage_task.cancel()
             self._usage_task = None
         if self._lion_sdk is not None:
             await self._lion_sdk.close()
             self._lion_sdk = None
+
+    def _ensure_watch(self) -> None:
+        """惰性启动 SSE 变更监听（默认开，NEXUS_LION_WATCH=0 关闭）；失败退化 TTL。"""
+        if self._watcher is not None:
+            return
+        if os.getenv("NEXUS_LION_WATCH", "1").lower() in ("0", "false", "off", "no"):
+            return
+        try:
+            lion_cfg = self._config.lion
+            token = os.getenv("LION_SERVICE_TOKEN") or os.getenv("SERVICE_TOKEN") or ""
+            namespaces = [lion_cfg.namespace]
+            if "default" not in namespaces:
+                namespaces.append("default")
+            self._watcher = LionWatcher(
+                lion_cfg.base_url, namespaces, token, self._invalidate_cache
+            )
+            self._watcher.start()
+        except Exception as exc:
+            logger.warning("Lion watch 启动失败，退化为 TTL 轮询: %s", exc)
+            self._watcher = None
+
+    def _invalidate_cache(self) -> None:
+        """变更命中即清空本地缓存快照（保留 last_good 供回源失败降级）。"""
+        if self._cache or self._cache_ts:
+            self._cache.clear()
+            self._cache_ts.clear()
+            logger.debug("Lion watch 变更，已清空本地配置缓存")
 
     def _record_usage(self, key: str) -> None:
         self._usage[key] = self._usage.get(key, 0) + 1
@@ -138,6 +170,7 @@ class LionIntegration:
         prefer_gateway: bool = True,
         use_cache: bool = True,
     ) -> dict[str, object]:
+        self._ensure_watch()
         if use_cache and self._is_cache_valid(key):
             return self._cache[key]
 
@@ -186,6 +219,7 @@ class LionIntegration:
         return result
 
     async def get_infra_config(self, key: str, use_cache: bool = True) -> dict[str, object]:
+        self._ensure_watch()
         if use_cache and self._is_cache_valid(key):
             return self._cache[key]
 
@@ -232,6 +266,7 @@ class LionIntegration:
         return self._last_good.get(cache_key, {})
 
     async def get_business_config(self, key: str, use_cache: bool = True) -> dict[str, object]:
+        self._ensure_watch()
         cache_key = f"business::{key}"
         if use_cache and self._is_cache_valid(cache_key):
             self._record_usage(key)

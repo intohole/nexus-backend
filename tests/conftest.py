@@ -21,6 +21,12 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
+@pytest.fixture(autouse=True)
+def _disable_lion_watch(monkeypatch: pytest.MonkeyPatch) -> None:
+    """测试套件默认关闭 Lion SSE 监听，避免单测触发真实网络连接（按需在用例内开启）。"""
+    monkeypatch.setenv("NEXUS_LION_WATCH", "0")
+
+
 
 class FakeHandler(BaseChatHandler):
     default_title = "测试对话"
