@@ -2,6 +2,44 @@
 
 # Changelog
 
+## [1.277.0] - 2026-12-24
+
+### 底座审计/告警与延迟分位（r355·nexus.job_queue·JobAuditor + 延迟直方图）
+
+- **feat(job_queue)［审计/告警钩子］**: 新增 `JobAuditor(app_code, alert_on_failure=...)`——`on_success`/`on_failure` 同步签名直供 `JobWorker`，内部 fire-and-forget 调度协程：成功/失败经 `nexus.audit.log_audit` 落库（resource_type=job，detail 含 queue/kind/attempt/error，失败 status_code=500），失败可选 `send_admin_email` 告警；无事件循环时安全跳过、外部依赖异常只记 warning，绝不反噬执行主链。
+- **feat(job_queue)［延迟分位桶］**: `JobMetrics` 增延迟直方图——成功延迟按 `request_metrics.BUCKET_BOUNDS` 分桶（全局 + 按队列），`snapshot()` 新增 `latency_ms.p50/p95/buckets` 与 `by_queue_latency`，复用 `percentile_from_buckets` 单源口径。
+- 守底：`tests/test_job_queue.py` 增至 28 例（新增 延迟分位快照 / JobAuditor 审计+告警派发；后者以 monkeypatch 桩替换 `log_audit`/`send_admin_email` 验证接线，不打真网）。
+- 射程外：审计/告警为旁路 best-effort，不重试不记账；`JobAuditor` 不含用户维度（作业无登录态），需要用户通知由业务 executor 自理。
+
+## [1.276.0] - 2026-12-24
+
+### 底座可观测与运维收口（r354·nexus.job_queue·指标/自动修剪/审计钩子）
+
+- **feat(job_queue)［指标接观测面］**: 新增 `JobMetrics`（`record`/`snapshot`/`flush_to_store`，构造纯内存零 IO），按「事件×队列×kind」累计 started/succeeded/failed/released/lost 与成功延迟，`flush_to_store` 落 `MetricsStore`（key=`jobs`），与 `request_metrics`/`llm_metrics` 同一套观测机制；`get_job_metrics()` 单例供常驻 worker 进程消费，`snapshot()` 出 JSON 可挂内部端点/探针聚合。
+- **feat(job_queue)［定时修剪助手］**: `make_prune_task(queue, older_than_seconds, limit)` 返回可直接注册的协程；`register_prune_job(scheduler, queue, ...)` 一行把队列终态行超期清理挂成 `nexus.scheduler` interval 任务，防队列表无界增长。
+- **feat(job_queue)［审计钩子］**: `JobWorker` 增 `metrics` / `on_success(job,result)` / `on_failure(job,error)` 旁路——成功/失败回调与指标记录全部 try 包裹，回调异常绝不反噬执行主链；失败回调带原始错误文案供审计。
+- 守底：`tests/test_job_queue.py` 增至 26 例（新增 指标快照 / worker 钩子+指标 / 修剪任务 / 修剪任务注册）。
+- 射程外：指标为进程内累计（重启经 store 恢复总量），非跨进程实时聚合；多 worker 各进程各自 flush，聚合看板按 app 维度汇总。
+
+## [1.275.0] - 2026-12-24
+
+### 多业务共用底座增强（r353·nexus.job_queue·多队列 worker + 批量/观测）
+
+- **feat(job_queue)［多队列 worker］**: `JobWorker` 由「单队列」扩展为可传 `JobQueue | Sequence[JobQueue]`——一个 worker 进程加权轮询多条业务队列（`weights` 按队列名配份额，默认等权），领取/心跳续租/完成失败/释放均按任务所属队列路由；不同业务天然隔离又共用一批算力，降运维成本。
+- **feat(job_queue)［批量与观测］**: `enqueue_many(items)` 一次事务批量入队（逐行 SAVEPOINT 隔离，去重冲突行返回 None 不拖垮整批）；`list_jobs(state, limit)` 按状态列作业供后台/运维观测。
+- 守底：`tests/test_job_queue.py` 增至 22 例（新增 批量入队含去重 / 按状态列作业 / 多队列公平轮转）。
+- 射程外：权重只做「份额轮询」，非严格令牌桶公平；跨机分布式仍靠队列唯一约束+租约（SQLite 单写者域内，换 Postgres 复用同索引与 SKIP LOCKED）。
+
+## [1.274.0] - 2026-12-24
+
+### 通用持久化作业队列中间件（r352·nexus.job_queue·租约队列 + 消费运行时）
+
+- **feat(job_queue)［新模块 nexus.job_queue］**: 跨进程可恢复的作业队列原语——`JobQueue`（`enqueue` 去重/延迟入队 · `claim` 租约认领 · `heartbeat`/`heartbeat_many` 续租 · `complete`/`fail` 退避重试 · `release` 优雅释放 · `cancel` · `reset_stale` 陈旧回收 · `prune` 终态修剪 · `get`/`counts`/`stats`）+ `JobWorker` 消费运行时（`process_one`/`run_once`/`start`/`stop`）。对齐业界 at-least-once 租约模型：`claimed_by`+心跳租约保证同一时刻仅一方执行；执行中后台按 `heartbeat_interval` 续租，续租 0 行（失锁/被取消/被接管）即取消执行上下文；失败按 `base_delay × 2^(attempt-1)` 夹 `max_delay` 且可选抖动退避（`available_at` 承载延迟可见，未到期不认领）；只有租约持有者能置完成；优雅停机到 deadline 仍在飞则取消并释放租约回队列即时接手。局级去重靠部分唯一索引 `uq_nexus_jobs_active (queue, dedup_key) WHERE state IN ('queued','running')`——约束落库即跨进程、跨重启一致，替代各仓手搓的进程内 in-flight set。认领「选 id → 条件 UPDATE 判 rowcount」两段式，SQLite 写串行保证并发只有一方成功，单/多 worker 通用（换 Postgres 该索引与语义同样成立）。
+- 模型 `JobRecord` 挂 nexus Base（同 Base 应用 create_all 自动建表），独立 Base 应用调 `ensure_job_queue` 补建；业务只提供协程 executor 与去重键/重试次数/优先级/退避参数，中间件不碰业务数据。
+- 交叉验证（2026 外部最佳实践）：租约+条件续租、失锁即取消执行、`available_at`+指数退避抖动、只持有者置完成、优雅停机释放租约、at-least-once+幂等键——见提交说明来源。
+- 守底：`tests/test_job_queue.py` 19 例（入队认领完成往返 / 去重活跃约束与终态释放 / 失败重试到终态 / 优先级次序 / 取消 / 陈旧回收 / kinds 过滤 / 延迟不可认领 / 退避延迟重试 / 完成需持锁 / 心跳失锁检测 / 释放无惩罚重排 / 终态修剪 / stats 快照 / worker 一次性消费 / worker 失败落终态 / 心跳失锁取消执行 / 优雅停机释放 / 建表幂等）。
+- 射程外（诚实边界）：不建业务表逻辑、不解业务载荷、不做跨机分布式锁（SQLite 单写者域内建；换 Postgres 时该索引与语义同样成立）；arcade 生成执行器拆分待业务侧单独一轮消费本原语。
+
 ## [1.273.0] - 2026-12-23
 
 ### scultaKit 素材语义 SDK 收归中间件（nexus.scultakit_sdk）
