@@ -50,3 +50,13 @@ def test_progressive_disclosure() -> None:
     router = CapabilityRouter(caps, enable_llm=False)
     assert router.body("x") == "FULL-BODY"
     assert router.summaries() == [{"name": "x", "description": "描述X"}]
+
+
+def test_llm_failure_falls_back_to_keyword() -> None:
+    async def boom(query, candidates, system):
+        raise RuntimeError("gateway down")
+
+    router = CapabilityRouter(CAPS, llm_fn=boom)
+    res = asyncio.run(router.route("做个场景"))
+    assert res.chosen == "scene"
+    assert res.via == "keyword"

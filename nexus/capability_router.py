@@ -127,6 +127,10 @@ class CapabilityRouter:
             if name in self._caps and confidence >= self._min_conf:
                 chosen = name
                 via = "llm"
+            elif shortlist and "name" not in decision:
+                chosen = shortlist[0]
+                confidence = 0.5
+                via = "keyword"
         if chosen is None and shortlist and not self._enable_llm:
             chosen = shortlist[0]
             confidence = 0.6
