@@ -30,6 +30,29 @@ def test_upload_uses_generous_write_timeout() -> None:
 
 
 @pytest.mark.asyncio
+async def test_upload_self_heals_on_connect_error(monkeypatch, token):
+    calls = {"n": 0, "refresh": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise httpx.ConnectError("boom", request=request)
+        return httpx.Response(200, json={"success": True, "data": {"id": "a1", "rel": "r1"}})
+
+    class _Registry:
+        async def refresh(self, force: bool = False) -> bool:
+            calls["refresh"] += 1
+            return True
+
+    monkeypatch.setattr(wx, "get_registry", lambda: _Registry())
+    monkeypatch.setattr(wx, "get_wanxiang_base_url", lambda: "http://wx.test")
+    out = await wx.WanxiangClient(transport=httpx.MockTransport(handler)).upload(
+        "app", "u1", "f.wav", b"x", "audio/wav")
+    assert out["id"] == "a1"
+    assert calls["refresh"] == 1
+
+
+@pytest.mark.asyncio
 async def test_upload_passes_alias_in_form(token):
     seen: dict = {}
 

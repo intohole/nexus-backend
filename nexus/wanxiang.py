@@ -46,10 +46,13 @@ class WanxiangClient:
     def __init__(self, base_url: str = "", timeout: float = 30.0,
                  transport: httpx.AsyncBaseTransport | None = None,
                  upload_timeout: httpx.Timeout | None = None):
-        self._base_url = (base_url or get_wanxiang_base_url()).rstrip("/")
+        self._base_url = (base_url or "").rstrip("/")
         self._timeout = timeout
         self._transport = transport
         self._upload_timeout = upload_timeout or _UPLOAD_TIMEOUT
+
+    def _base(self) -> str:
+        return self._base_url or get_wanxiang_base_url()
 
     async def upload(
         self,
@@ -66,28 +69,41 @@ class WanxiangClient:
         分发型公共资产(安装包/对外下载物)传 alias(如 "runner/win"):资产归入应用级
         命名空间,重传同 alias 即发布新版本,消费方经 resolve_alias 按名取最新——
         不要在代码里硬编码 rel,那会让每次换包都变成跨仓发版。"""
-        token = await get_service_token()
-        headers = {
-            "X-Service-Token": token,
-            "X-App-Name": app_name,
-            "X-User-Id": user_id or "anonymous",
-        }
         data: dict[str, str] = {}
         if variants:
             data["variants"] = variants
         if alias:
             data["alias"] = alias
         files = {"file": (filename or "file", content, mime_type or "application/octet-stream")}
-        async with httpx.AsyncClient(timeout=self._upload_timeout, transport=self._transport) as client:
-            resp = await client.post(f"{self._base_url}/api/v1/assets/upload", headers=headers, files=files, data=data)
-        if resp.status_code != 200:
-            detail = _detail(resp)
-            logger.warning("wanxiang upload failed: %s %s", resp.status_code, detail)
-            raise WanxiangError(f"万象上传失败: {detail}")
-        body = resp.json()
-        if not body.get("success") or not isinstance(body.get("data"), dict):
-            raise WanxiangError("万象上传返回异常")
-        return body["data"]
+        for attempt in range(2):
+            if attempt == 1:
+                try:
+                    await get_registry().refresh(force=True)
+                except Exception:
+                    pass
+            token = await get_service_token()
+            headers = {
+                "X-Service-Token": token,
+                "X-App-Name": app_name,
+                "X-User-Id": user_id or "anonymous",
+            }
+            try:
+                async with httpx.AsyncClient(timeout=self._upload_timeout, transport=self._transport) as client:
+                    resp = await client.post(f"{self._base()}/api/v1/assets/upload", headers=headers, files=files, data=data)
+            except httpx.ConnectError as exc:
+                if attempt == 0:
+                    logger.warning("wanxiang upload connect failed, 刷新发现后重试: %s", str(exc)[:120])
+                    continue
+                raise WanxiangError(f"万象不可达(已刷新发现重试): {exc}") from exc
+            if resp.status_code != 200:
+                detail = _detail(resp)
+                logger.warning("wanxiang upload failed: %s %s", resp.status_code, detail)
+                raise WanxiangError(f"万象上传失败: {detail}")
+            body = resp.json()
+            if not body.get("success") or not isinstance(body.get("data"), dict):
+                raise WanxiangError("万象上传返回异常")
+            return body["data"]
+        raise WanxiangError("万象上传失败: 连接异常")
 
     async def resolve_alias(self, app_name: str, alias: str) -> dict:
         """按别名取当前版本元数据+新签名 URL(分发动线唯一需要的读原语)。
@@ -98,7 +114,7 @@ class WanxiangClient:
         headers = {"X-Service-Token": token, "X-App-Name": app_name}
         async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
             resp = await client.get(
-                f"{self._base_url}/api/v1/assets/resolve",
+                f"{self._base()}/api/v1/assets/resolve",
                 headers=headers,
                 params={"alias": alias},
             )
@@ -128,7 +144,7 @@ class WanxiangClient:
         if days is not None:
             payload["days"] = int(days)
         async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
-            resp = await client.post(f"{self._base_url}/api/v1/assets/sign", headers=headers, json=payload)
+            resp = await client.post(f"{self._base()}/api/v1/assets/sign", headers=headers, json=payload)
         if resp.status_code != 200:
             detail = _detail(resp)
             logger.warning("wanxiang sign failed: %s %s", resp.status_code, detail)
@@ -146,7 +162,7 @@ class WanxiangClient:
         token = await get_service_token()
         headers = {"X-Service-Token": token, "X-App-Name": app_name, "X-User-Id": user_id or "assets"}
         async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
-            resp = await client.delete(f"{self._base_url}/api/v1/assets/{asset_id}", headers=headers)
+            resp = await client.delete(f"{self._base()}/api/v1/assets/{asset_id}", headers=headers)
         if resp.status_code in (200, 204):
             return True
         if resp.status_code == 404:
