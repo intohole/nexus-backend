@@ -187,6 +187,16 @@ _GOLDEN = frozenset((
     "yaml_get",
     "yaml_int",
     "yaml_secret",
+    "Job",
+    "JobQueue",
+    "JobWorker",
+    "ensure_job_queue",
+    "get_job_metrics",
+    "HybridRetriever",
+    "RetrievalHit",
+    "SearchChannel",
+    "rrf_fuse",
+    "weighted_fuse",
 ))
 
 

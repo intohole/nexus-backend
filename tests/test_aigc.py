@@ -188,7 +188,7 @@ async def test_wanx_generate_image_full_chain(tmp_path: Path) -> None:
             )
         return httpx.Response(200, content=b"PNGDATA", request=httpx.Request("GET", "http://t"))
 
-    client = DashscopeClient(api_key="sk", transport=httpx.MockTransport(handler))
+    client = DashscopeClient(api_key="sk", transport=httpx.MockTransport(handler), wanx_cost_cents=14)
     out = tmp_path / "a.png"
     result = await client.generate_image("画" * 3000, out)
     assert isinstance(result, AigcResult)
@@ -229,7 +229,7 @@ async def test_cosyvoice_synthesis_full_chain(tmp_path: Path) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return _json_response({"output": {"audio": audio}})
 
-    client = DashscopeClient(api_key="sk", transport=httpx.MockTransport(handler))
+    client = DashscopeClient(api_key="sk", transport=httpx.MockTransport(handler), cosyvoice_cost_cents=1)
     out = tmp_path / "a.mp3"
     result = await client.synthesize_speech("你好", out)
     assert (result.provider, result.cost_cents) == ("cosyvoice", 1)
@@ -281,7 +281,8 @@ async def test_kling_generate_video_full_chain(tmp_path: Path) -> None:
         return httpx.Response(200, content=b"MP4", request=httpx.Request("GET", "http://t"))
 
     client = KlingClient(
-        access_key="ak", secret_key="sk2", model="kling-v2", transport=httpx.MockTransport(handler)
+        access_key="ak", secret_key="sk2", model="kling-v2", transport=httpx.MockTransport(handler),
+        kling_cost_cents=350,
     )
     img = tmp_path / "in.png"
     img.write_bytes(b"IMG")
@@ -307,7 +308,8 @@ async def test_volc_seedance_poll_via_shared_skeleton(tmp_path: Path) -> None:
         return httpx.Response(200, content=b"ARKMP4", request=httpx.Request("GET", "http://t"))
 
     client = VolcArkClient(
-        ark_api_key="k", ark_base_url="http://ark.test", transport=httpx.MockTransport(handler)
+        ark_api_key="k", ark_base_url="http://ark.test", transport=httpx.MockTransport(handler),
+        seedance_cost_cents=500,
     )
     img = tmp_path / "in.png"
     img.write_bytes(b"IMG")
@@ -327,3 +329,10 @@ def test_aigc_error_hierarchy_and_volc_alias() -> None:
 def test_poll_timeout_budget_sanity() -> None:
     start = time.monotonic()
     assert start > 0
+
+
+def test_aigc_default_cost_is_zero() -> None:
+    assert DashscopeClient().wanx_cost_cents == 0
+    assert DashscopeClient().cosyvoice_cost_cents == 0
+    assert KlingClient().kling_cost_cents == 0
+    assert VolcArkClient().seedance_cost_cents == 0

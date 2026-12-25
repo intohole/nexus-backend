@@ -2,6 +2,14 @@
 
 # Changelog
 
+## [1.281.0] - 2026-12-25
+
+### 去写死收口续：AIGC 成本所有权迁移 + 计费网关结构化 + 包根钉面补齐
+
+- **refactor(aigc/volc)［成本所有权迁移］**: `DashscopeClient/KlingClient/VolcArkClient` 的 `*_cost_cents` 默认值由舰队基准价改为 **0（未定价）**，定价所有权交各业务显式注入——PiYing 显式传 wanx=14/cosy=1/kling=350，arcade 显式传 seedream=21，数值不变故计费等价。
+- **refactor(credits_gateway)**: `lite_grace` 分支 details 增结构化 `reason="lite_grace"` 供前端按 code 映射文案（`轻量模型免费保障已关闭` 仍作 fallback，彻底下沉待前端映射）。
+- **test(包根钉面)**: `test_init_reexport_progressive` 的 golden 集补齐已合并导出 `Job/JobQueue/JobWorker/ensure_job_queue/get_job_metrics`（nexus.job_queue）与 `HybridRetriever/RetrievalHit/SearchChannel/rrf_fuse/weighted_fuse`（nexus.retrieval），附消费证据（job_queue 多业务作业执行、retrieval 检索融合原语）。
+
 ## [1.280.0] - 2026-12-25
 
 ### 中间件深度 review 13 项修复（限流小时窗 / 取证顺序 / 作业取消态 / 去写死收归）

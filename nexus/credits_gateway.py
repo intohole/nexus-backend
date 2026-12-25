@@ -142,6 +142,7 @@ class GatewayBillingMixin:
                 "cost": result.cost,
                 "charge_mode": result.charge_mode or mode,
                 "wallet_url": WALLET_URL,
+                "reason": "lite_grace",
             }
             for key in ("recovery", "overdraft", "list_cost"):
                 if key in raw:

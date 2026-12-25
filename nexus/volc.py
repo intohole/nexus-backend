@@ -250,13 +250,8 @@ class TTSStreamSession(_WsStreamCloser):
                 raise VolcArkError(f"豆包TTS 会话被拒: event={frame.event}")
 
 
-_DEFAULT_SEEDREAM_COST_CENTS = 21
-_DEFAULT_SEEDANCE_COST_CENTS = 500
-_DEFAULT_TTS_COST_CENTS = 1
-
-
 class VolcArkClient:
-    """方舟生图/视频 + seed-tts-2.0 语音合成。参数全部构造注入。"""
+    """方舟生图/视频 + seed-tts-2.0 语音合成。参数全部构造注入（成本单价默认 0=未定价，业务显式传入）。"""
 
     def __init__(
         self,
@@ -268,9 +263,9 @@ class VolcArkClient:
         tts_voice: str = "zh_female_gaolengyujie_uranus_bigtts",
         tts_sample_rate: int = 24000,
         transport: httpx.AsyncBaseTransport | None = None,
-        seedream_cost_cents: int = _DEFAULT_SEEDREAM_COST_CENTS,
-        seedance_cost_cents: int = _DEFAULT_SEEDANCE_COST_CENTS,
-        tts_cost_cents: int = _DEFAULT_TTS_COST_CENTS,
+        seedream_cost_cents: int = 0,
+        seedance_cost_cents: int = 0,
+        tts_cost_cents: int = 0,
     ) -> None:
         self.ark_api_key = ark_api_key
         self.ark_base_url = ark_base_url

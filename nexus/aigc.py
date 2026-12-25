@@ -3,8 +3,8 @@
 轮询骨架 poll_task_url 单源（nexus.volc._poll_ark_task / PiYing wanx / kling
 三副本收敛，r343）。异常类 AigcError/AigcUnavailableError 为 AIGC 供应商
 通用失败/未配置语义（火山面经 nexus.volc 别名 VolcArkError 兼容）；成本单价
-经构造参数注入（默认值 _DEFAULT_*_COST_CENTS 为舰队基准价，非对应租户须显式
-覆盖自家价格），本模块不读任何环境变量。
+全部由调用方显式注入（默认 0=未定价，业务按自家定价传 *_cost_cents），本模块
+不读任何环境变量、不内置任何租户价格。
 """
 
 from __future__ import annotations
@@ -20,9 +20,6 @@ import httpx
 import jwt
 
 _PROMPT_CAP = 2000
-_DEFAULT_WANX_COST_CENTS = 14
-_DEFAULT_COSYVOICE_COST_CENTS = 1
-_DEFAULT_KLING_COST_CENTS = 350
 _WANX_POLL_INTERVAL_S = 4.0
 _WANX_POLL_TIMEOUT_S = 600.0
 _KLING_POLL_INTERVAL_S = 6.0
@@ -90,8 +87,8 @@ class DashscopeClient:
         cosyvoice_model: str = "cosyvoice-v2",
         cosyvoice_voice: str = "longxiaochun",
         transport: httpx.AsyncBaseTransport | None = None,
-        wanx_cost_cents: int = _DEFAULT_WANX_COST_CENTS,
-        cosyvoice_cost_cents: int = _DEFAULT_COSYVOICE_COST_CENTS,
+        wanx_cost_cents: int = 0,
+        cosyvoice_cost_cents: int = 0,
     ) -> None:
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
@@ -179,7 +176,7 @@ class KlingClient:
         model: str = "kling-v1",
         mode: str = "std",
         transport: httpx.AsyncBaseTransport | None = None,
-        kling_cost_cents: int = _DEFAULT_KLING_COST_CENTS,
+        kling_cost_cents: int = 0,
     ) -> None:
         self.access_key = access_key
         self.secret_key = secret_key
