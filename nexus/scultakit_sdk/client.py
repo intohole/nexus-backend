@@ -240,13 +240,54 @@ async def generate_asset(
     return AssetResult(task_id=done.task_id, asset=asset, glb=glb)
 
 
+async def generate_scene(
+    spec: dict[str, object],
+    *,
+    bundle_id: str = "",
+    timeout_s: float = 240.0,
+) -> dict[str, object]:
+    if not isinstance(spec, dict) or not spec.get("items"):
+        raise AssetServiceError("场景 spec 不能为空（需含 items）")
+    payload: dict[str, object] = {"spec": spec}
+    if bundle_id:
+        payload["bundle_id"] = bundle_id
+    code, data = await _request("POST", "/api/scene", payload=payload, timeout_s=timeout_s)
+    if code == 429:
+        raise AssetServiceUnavailable(_error_detail(data, code))
+    if code != 200:
+        raise AssetServiceError(_error_detail(data, code))
+    return data
+
+
+async def fetch_scene_bundle(
+    scene_id: str,
+    items: list[str],
+    *,
+    timeout_s: float = _GLB_TIMEOUT_S,
+) -> dict[str, bytes]:
+    clean = str(scene_id or "").strip()
+    if not clean:
+        raise AssetServiceError("scene_id 不能为空")
+    files: dict[str, bytes] = {"scene.json": await _get_bytes(f"/api/scenes/{clean}/scene.json", timeout_s=timeout_s)}
+    for name in items:
+        item = str(name or "").strip()
+        if not item:
+            continue
+        files[f"items/{item}.glb"] = await _get_bytes(
+            f"/api/scenes/{clean}/items/{item}.glb", timeout_s=timeout_s
+        )
+    return files
+
+
 __all__ = [
     "available",
     "base_url",
     "cancel_asset_task",
     "fetch_asset_glb",
     "fetch_asset_preview",
+    "fetch_scene_bundle",
     "generate_asset",
+    "generate_scene",
     "get_asset_task",
     "submit_asset",
     "wait_asset",
