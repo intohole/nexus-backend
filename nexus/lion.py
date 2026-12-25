@@ -25,6 +25,21 @@ class LionConfigError(RuntimeError):
 _CACHE_TTL: int = int(os.environ.get("NEXUS_LION_CACHE_TTL_S", "60"))
 _USAGE_FLUSH_INTERVAL: float = 300.0
 
+_DYNAMIC_GATEWAY_KEYS: tuple[str, ...] = ("chat", "chat.air", "chat.advanced", "websearch")
+
+
+def _apply_dynamic_gateway(key: str, config: dict[str, object]) -> dict[str, object]:
+    """LLM 网关地址动态绑定：优先消费 miniDeploy 统一注入的 PM_GATEWAY_URL env，
+    缺省回退 Lion chat.gateway.base_url。端口漂移随 env 刷新自动跟随，避免写死端口失联。"""
+    if key not in _DYNAMIC_GATEWAY_KEYS or not config:
+        return config
+    gateway = str(os.environ.get("PM_GATEWAY_URL") or "").strip()
+    if not gateway or gateway.startswith("${") or not gateway.startswith("http"):
+        return config
+    merged = dict(config)
+    merged["base_url"] = gateway
+    return merged
+
 
 class _ReentrantAsyncLock:
     """同任务可重入的异步锁。
@@ -221,6 +236,8 @@ class LionIntegration:
                 f"Lion 配置拉取失败: key={key}, namespace={lion_cfg.namespace}, "
                 f"base_url={lion_cfg.base_url}: {detail}"
             )
+        if prefer_gateway:
+            result = _apply_dynamic_gateway(key, result)
         return result
 
     async def get_infra_config(self, key: str, use_cache: bool = True) -> dict[str, object]:
