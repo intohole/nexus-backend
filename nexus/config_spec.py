@@ -28,6 +28,7 @@ class BusinessConfig(BaseModel):
     owner: ClassVar[str] = ""
     description: ClassVar[str] = ""
     secret_fields: ClassVar[tuple[str, ...]] = ()
+    value_type: ClassVar[str] = "object"
     ttl_seconds: ClassVar[float] = _DEFAULT_TTL
 
     @classmethod
@@ -78,7 +79,7 @@ class BusinessConfig(BaseModel):
         return {
             "group_name": cls.group_name,
             "key": cls.lion_key,
-            "value_type": "object",
+            "value_type": cls.value_type or "object",
             "schema_def": "",
             "default_value": default_value,
             "description": cls.description,
