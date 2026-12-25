@@ -8,13 +8,14 @@ DEFAULT_UC_BASE_URL = "http://10.100.0.1:8901"
 # 值须与生产注册表对表，解析链与豁免见 handoff/17「服务端点解析契约」。
 BOOTSTRAP_SERVICE_URLS: dict[str, str] = {
     "beememory": "http://10.100.0.1:8700",
+    "chroma": "http://10.100.0.5:8005",
     "lion": "http://10.100.0.1:9527",
-    "moutain": "http://10.100.0.1:8250",
+    "moutain": "http://10.100.0.1:8020",
     "notifycenter": DEFAULT_NOTIFY_CENTER_URL,
     "promptmanager": "http://10.100.0.1/prompt-manager",
     "usercenter": DEFAULT_UC_BASE_URL,
-    "userfeedback": "http://10.100.0.1:8100",
-    "wanxiang": "http://10.100.0.4:8001",
+    "userfeedback": "http://10.100.0.1:8023",
+    "wanxiang": "http://10.100.0.4:8017",
 }
 
 __all__ = ["BOOTSTRAP_SERVICE_URLS", "DEFAULT_MINIDEPLOY_BASE_URL"]
