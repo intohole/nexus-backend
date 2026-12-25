@@ -28,13 +28,24 @@ _USAGE_FLUSH_INTERVAL: float = 300.0
 _DYNAMIC_GATEWAY_KEYS: tuple[str, ...] = ("chat", "chat.air", "chat.advanced", "websearch")
 
 
-def _apply_dynamic_gateway(key: str, config: dict[str, object]) -> dict[str, object]:
-    """LLM 网关地址动态绑定：优先消费 miniDeploy 统一注入的 PM_GATEWAY_URL env，
-    缺省回退 Lion chat.gateway.base_url。端口漂移随 env 刷新自动跟随，避免写死端口失联。"""
-    if key not in _DYNAMIC_GATEWAY_KEYS or not config:
+async def _resolve_chat_gateway_base(config: dict[str, object]) -> dict[str, object]:
+    """LLM 网关地址动态解析（台账优先）：nexus.discovery 按 miniDeploy 注册表实动端口解析，
+    不可用回退 env PM_GATEWAY_URL，再回退 Lion 静态；永不 raise。端口漂移随台账自动跟随。"""
+    if not config:
         return config
-    gateway = str(os.environ.get("PM_GATEWAY_URL") or "").strip()
-    if not gateway or gateway.startswith("${") or not gateway.startswith("http"):
+    gateway = ""
+    try:
+        from nexus.discovery import resolve_service
+        base = await resolve_service("promptmanager")
+        if base:
+            gateway = str(base).rstrip("/") + "/api/gateway/v1"
+    except Exception:
+        gateway = ""
+    if not gateway:
+        env = str(os.environ.get("PM_GATEWAY_URL") or "").strip()
+        if env and not env.startswith("${") and env.startswith("http"):
+            gateway = env
+    if not gateway:
         return config
     merged = dict(config)
     merged["base_url"] = gateway
@@ -236,8 +247,8 @@ class LionIntegration:
                 f"Lion 配置拉取失败: key={key}, namespace={lion_cfg.namespace}, "
                 f"base_url={lion_cfg.base_url}: {detail}"
             )
-        if prefer_gateway:
-            result = _apply_dynamic_gateway(key, result)
+        if prefer_gateway and key in _DYNAMIC_GATEWAY_KEYS:
+            result = await _resolve_chat_gateway_base(result)
         return result
 
     async def get_infra_config(self, key: str, use_cache: bool = True) -> dict[str, object]:
