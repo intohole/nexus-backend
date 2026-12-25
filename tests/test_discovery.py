@@ -37,6 +37,8 @@ def _mock_transport() -> httpx.MockTransport:
             return httpx.Response(200, json=APPS)
         if request.url.path == "/api/cluster/nodes":
             return httpx.Response(200, json=NODES)
+        if request.url.path == "/api/apps/cluster":
+            return httpx.Response(200, json=[])
         return httpx.Response(404, json={})
     return httpx.MockTransport(handler)
 
@@ -127,6 +129,8 @@ async def test_ttl_skips_refetch(tmp_path):
         calls["n"] += 1
         if request.url.path == "/api/apps/":
             return httpx.Response(200, json=APPS)
+        if request.url.path == "/api/apps/cluster":
+            return httpx.Response(200, json=[])
         return httpx.Response(200, json=NODES)
 
     reg = ServiceRegistry(cache_path=tmp_path / "snapshot.json")
@@ -134,9 +138,9 @@ async def test_ttl_skips_refetch(tmp_path):
         base_url=reg._base_url, transport=httpx.MockTransport(counting_handler)
     )
     assert await reg.refresh(force=True) is True
-    assert calls["n"] == 2
+    assert calls["n"] == 3
     assert await reg.refresh() is True
-    assert calls["n"] == 2
+    assert calls["n"] == 3
     await reg.close()
 
 
@@ -176,6 +180,27 @@ async def test_resolve_cached_sync_and_wanxiang_chain(tmp_path, monkeypatch):
     assert wanxiang.get_wanxiang_base_url() == defaults.BOOTSTRAP_SERVICE_URLS["wanxiang"]
     monkeypatch.setenv("WANXIANG_BASE_URL", "http://env-override:9000/")
     assert wanxiang.get_wanxiang_base_url() == "http://env-override:9000"
+    await reg.close()
+
+
+@pytest.mark.asyncio
+async def test_cluster_live_port_overrides_stale_static(tmp_path):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/apps/":
+            return httpx.Response(200, json=[{
+                "name": "wanxiang", "port": 8001, "server_tag": "edge-04",
+                "status": "running", "path_prefix": "/wanxiang", "is_public": 0}])
+        if request.url.path == "/api/cluster/nodes":
+            return httpx.Response(200, json={"nodes": [
+                {"tag": "edge-04", "host": "10.100.0.4", "is_self": False, "online": True}]})
+        if request.url.path == "/api/apps/cluster":
+            return httpx.Response(200, json=[
+                {"name": "wanxiang", "port": 8017, "node": "edge-04", "status": "running", "is_remote": True}])
+        return httpx.Response(404, json={})
+
+    reg = ServiceRegistry(cache_path=tmp_path / "snapshot.json")
+    reg._client = httpx.AsyncClient(base_url=reg._base_url, transport=httpx.MockTransport(handler))
+    assert await reg.resolve("wanxiang") == "http://10.100.0.4:8017"
     await reg.close()
 
 

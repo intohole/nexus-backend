@@ -140,7 +140,8 @@ class ServiceRegistry:
                 nodes_resp.raise_for_status()
                 apps: list[dict] = apps_resp.json()
                 nodes: list[dict] = (nodes_resp.json() or {}).get("nodes", [])
-                self._apply(apps, nodes)
+                cluster_ports = await self._fetch_cluster_ports(client)
+                self._apply(apps, nodes, cluster_ports)
                 self._fetched_at = time.time()
                 self._state = "ok"
                 self._save_snapshot()
@@ -150,7 +151,34 @@ class ServiceRegistry:
                 self._state = "cache" if self._endpoints else "cold"
                 return False
 
-    def _apply(self, apps: list[dict], nodes: list[dict]) -> None:
+    async def _fetch_cluster_ports(self, client) -> dict[str, tuple[int, str]]:
+        """聚合各节点"实际动态端口"：/api/apps/cluster 反映节点实跑端口(含远程蓝绿切换后的新端口)，
+        用以覆盖控制面静态记录里可能滞后的 port/节点(wanxiang 换版端口漂移判例)。失败一律降级为空(不改行为)。"""
+        ports: dict[str, tuple[int, str]] = {}
+        try:
+            resp = await client.get("/api/apps/cluster")
+            if resp.status_code != 200:
+                return ports
+            rows = resp.json()
+        except Exception as exc:
+            logger.warning("集群实动端口聚合不可用(降级静态记录): %s", exc)
+            return ports
+        if not isinstance(rows, list):
+            return ports
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            name = normalize_name(str(row.get("name") or ""))
+            try:
+                port = int(row.get("port") or 0)
+            except (TypeError, ValueError):
+                port = 0
+            if name and port > 0:
+                ports[name] = (port, str(row.get("node") or row.get("server_tag") or ""))
+        return ports
+
+    def _apply(self, apps: list[dict], nodes: list[dict],
+               cluster_ports: dict[str, tuple[int, str]] | None = None) -> None:
         master_host = urlparse(self._base_url).hostname or ""
         node_hosts: dict[str, str] = {}
         for node in nodes:
@@ -160,19 +188,29 @@ class ServiceRegistry:
                 host = master_host
             if tag and host:
                 node_hosts[tag] = host
+        live_ports = cluster_ports or {}
         endpoints: dict[str, ServiceEndpoint] = {}
         for app in sorted(apps, key=lambda a: (str(a.get("name") or ""), int(a.get("port") or 0))):
             name = str(app.get("name") or "").strip()
-            port = int(app.get("port") or 0)
-            if not name or port <= 0:
+            if not name:
                 continue
             key = normalize_name(name)
+            port = int(app.get("port") or 0)
+            node_tag = str(app.get("server_tag") or app.get("node_tag") or "")
+            live = live_ports.get(key)
+            if live is not None:
+                if live[0] > 0:
+                    port = live[0]
+                if live[1]:
+                    node_tag = live[1]
+            if port <= 0:
+                continue
             if key in endpoints:
                 logger.warning("注册表重名应用 %s，后到覆盖（%s）", name, key)
             endpoints[key] = ServiceEndpoint(
                 name=name,
                 port=port,
-                node_tag=str(app.get("server_tag") or app.get("node_tag") or ""),
+                node_tag=node_tag,
                 status=str(app.get("status") or ""),
                 path_prefix=str(app.get("path_prefix") or ""),
                 is_public=bool(app.get("is_public")),
