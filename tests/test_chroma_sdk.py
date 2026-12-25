@@ -94,6 +94,15 @@ def test_list_collections_envelope_success_and_error(monkeypatch):
     assert result.get("success") is False and "collections" in result.get("detail", "")
 
 
+def test_base_url_prefers_discovery_over_env(monkeypatch):
+    import nexus.discovery as discovery
+    monkeypatch.setenv("CHROMA_BASE_URL", "http://edge-old:8999")
+    monkeypatch.setattr(discovery, "resolve_cached",
+                        lambda name: "http://10.100.0.5:8999" if name == "chroma" else "")
+    sdk = ChromaSDK()
+    assert sdk.base_url == "http://10.100.0.5:8999"
+
+
 def test_base_url_default_and_env(monkeypatch):
     monkeypatch.delenv("CHROMA_BASE_URL", raising=False)
     sdk = ChromaSDK()

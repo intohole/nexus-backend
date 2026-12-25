@@ -27,13 +27,13 @@ class KitSpec:
 
 
 def resolve_base_url(spec: KitSpec, resolve_cached: Callable[[str], str]) -> str:
-    env = os.environ.get(spec.env_var, "").strip().rstrip("/")
-    if env:
-        return env
     try:
-        return resolve_cached(spec.discovery_name).rstrip("/")
+        cached = resolve_cached(spec.discovery_name).strip().rstrip("/")
     except Exception:
-        return ""
+        cached = ""
+    if cached:
+        return cached
+    return os.environ.get(spec.env_var, "").strip().rstrip("/")
 
 
 def available(base_url: str) -> bool:

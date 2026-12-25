@@ -41,12 +41,12 @@ class BrowserHubError(RuntimeError):
 
 
 def get_browserhub_base_url() -> str:
+    cached = resolve_cached("browserhub")
+    if cached:
+        return cached.rstrip("/")
     env_url = os.environ.get("BROWSERHUB_BASE_URL", "").rstrip("/")
     if env_url:
         return env_url
-    cached = resolve_cached("browserhub")
-    if cached:
-        return cached
     return get_registry().bootstrap("browserhub")
 
 

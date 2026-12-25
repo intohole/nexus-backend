@@ -36,6 +36,14 @@ def test_env_base_url_priority(monkeypatch):
     assert get_browserhub_base_url() == "http://env-hub:8330"
 
 
+def test_discovery_overrides_env(monkeypatch):
+    import nexus.browser as browser_mod
+    monkeypatch.setenv("BROWSERHUB_BASE_URL", "http://env-old:8330")
+    monkeypatch.setattr(browser_mod, "resolve_cached",
+                        lambda name: "http://live-hub:8033" if name == "browserhub" else "")
+    assert get_browserhub_base_url() == "http://live-hub:8033"
+
+
 def test_snapshot_posts_expected_payload():
     captured = {}
 

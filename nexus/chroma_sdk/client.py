@@ -18,7 +18,10 @@ class ChromaSDK(BaseAsyncClient):
         timeout: float = 30.0,
     ) -> None:
         if not base_url:
-            base_url = os.environ.get("CHROMA_BASE_URL", "http://localhost:8999")
+            from nexus.discovery import resolve_cached
+
+            base_url = resolve_cached("chroma") or os.environ.get(
+                "CHROMA_BASE_URL", "http://localhost:8999")
         super().__init__(base_url, timeout=timeout)
         self._service_token = service_token
         self._api_key = api_key or os.environ.get("CHROMA_API_KEY")

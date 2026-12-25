@@ -43,6 +43,12 @@ def test_base_url_env_and_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
     assert client.available() is False
 
 
+def test_base_url_prefers_discovery_over_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("IMAGEKIT_BASE_URL", "http://env-old:8090")
+    monkeypatch.setattr(client, "resolve_cached", lambda name: "http://live:8016" if name == "imageKit" else "")
+    assert client.base_url() == "http://live:8016"
+
+
 def test_check_png_positive_and_negative() -> None:
     client._check_png(_fake_png())
     with pytest.raises(ImageAssetServiceError):
