@@ -11,7 +11,7 @@ BOOTSTRAP_SERVICE_URLS: dict[str, str] = {
     "lion": "http://10.100.0.1:9527",
     "moutain": "http://10.100.0.1:8250",
     "notifycenter": DEFAULT_NOTIFY_CENTER_URL,
-    "promptmanager": "http://10.100.0.1:8400",
+    "promptmanager": "http://10.100.0.1/prompt-manager",
     "usercenter": DEFAULT_UC_BASE_URL,
     "userfeedback": "http://10.100.0.1:8100",
     "wanxiang": "http://10.100.0.4:8001",
