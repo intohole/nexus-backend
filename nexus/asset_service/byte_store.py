@@ -44,8 +44,9 @@ class LocalByteStore:
         self.root.mkdir(parents=True, exist_ok=True)
 
     def _path(self, rel: str) -> Path:
-        candidate = (self.root / rel).resolve()
-        if not str(candidate).startswith(str(self.root.resolve())):
+        root = self.root.resolve()
+        candidate = (root / rel).resolve()
+        if candidate != root and root not in candidate.parents:
             raise ByteStoreError(f"非法资源标识: {rel}")
         return candidate
 

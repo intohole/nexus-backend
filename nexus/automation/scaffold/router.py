@@ -9,11 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from nexus.automation import AutomationEngine
 from nexus.automation.scaffold import service
+from nexus.automation.scaffold.models import DEFAULT_RULE_NAME, NAME_MAX_LEN
 from nexus.automation.scaffold.schedule import rule_to_dict, run_to_dict
 
 
 class RuleCreate(BaseModel):
-    name: str = Field(default="自动化任务", max_length=80)
+    name: str = Field(default=DEFAULT_RULE_NAME, max_length=NAME_MAX_LEN)
     trigger_type: str = Field(default="schedule")
     trigger_config: dict = Field(default_factory=dict)
     action_type: str = Field(default="")
@@ -22,7 +23,7 @@ class RuleCreate(BaseModel):
 
 
 class RuleUpdate(BaseModel):
-    name: str | None = Field(default=None, max_length=80)
+    name: str | None = Field(default=None, max_length=NAME_MAX_LEN)
     trigger_type: str | None = Field(default=None)
     trigger_config: dict | None = Field(default=None)
     action_config: dict | None = Field(default=None)

@@ -70,3 +70,24 @@ def test_live_enabled_flag(monkeypatch) -> None:
     assert mw._live_enabled() is False
     monkeypatch.setenv("NEXUS_HTTP_RATE_LIMIT_LIVE", "1")
     assert mw._live_enabled() is True
+
+
+@pytest.mark.asyncio
+async def test_hour_window_uses_effective_rule_limit() -> None:
+    inst = mw.RateLimitMiddleware(
+        _dummy_app, requests_per_minute=1000, requests_per_hour=0,
+        route_rules=[mw.PathRule("/api", 1000, 3)],
+    )
+    for _ in range(3):
+        assert await inst._hour_bucket("/api", "c1", 3).is_allowed() is True
+    assert await inst._hour_bucket("/api", "c1", 3).is_allowed() is False
+
+
+@pytest.mark.asyncio
+async def test_hour_window_rebuilds_on_limit_change() -> None:
+    inst = mw.RateLimitMiddleware(_dummy_app, requests_per_minute=1000, requests_per_hour=5)
+    window = inst._hour_bucket("", "c", 5)
+    for _ in range(5):
+        assert await window.is_allowed() is True
+    assert await inst._hour_bucket("", "c", 5).is_allowed() is False
+    assert await inst._hour_bucket("", "c", 10).is_allowed() is True

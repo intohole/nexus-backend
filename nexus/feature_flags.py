@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-_TRUTHY = ("1", "true", "yes")
+from nexus.utils import safe_bool
 
 
 @dataclass
@@ -18,7 +18,7 @@ class FeatureFlags:
     @classmethod
     def from_env(cls) -> "FeatureFlags":
         return cls(
-            harness_memory_injection=os.getenv("NEXUS_HARNESS_MEMORY_INJECTION", "").lower() in _TRUTHY,
+            harness_memory_injection=safe_bool(os.getenv("NEXUS_HARNESS_MEMORY_INJECTION", ""), False),
         )
 
 
@@ -49,7 +49,8 @@ def get_flag(name: str) -> bool:
     if spec is not None:
         env_var, default = spec
         if env_var:
-            return os.getenv(env_var, "").lower() in _TRUTHY
+            raw = os.getenv(env_var)
+            return default if raw is None else safe_bool(raw, default)
         return default
     return bool(getattr(get_feature_flags(), name, False))
 

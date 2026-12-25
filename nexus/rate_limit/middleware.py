@@ -4,7 +4,6 @@ from __future__ import annotations
 import asyncio
 import os
 import time
-from collections import defaultdict
 from typing import Awaitable, Callable, NamedTuple, Optional, Sequence
 
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -15,6 +14,7 @@ from nexus.config import NexusConfig, get_settings
 from nexus.logging import get_logger
 from nexus.rate_limit.keys import client_ip, resolve_client_id
 from nexus.rate_limit.window import SlidingWindow
+from nexus.utils import safe_bool
 
 _LIVE_KEY: str = "http_rate_limit"
 _LIVE_INTERVAL_S: float = 60.0
@@ -24,7 +24,7 @@ _live_task: "asyncio.Task[None] | None" = None
 
 
 def _live_enabled() -> bool:
-    return os.getenv("NEXUS_HTTP_RATE_LIMIT_LIVE", "0").lower() in ("1", "true", "on", "yes")
+    return safe_bool(os.getenv("NEXUS_HTTP_RATE_LIMIT_LIVE", ""), False)
 
 
 async def _refresh_live_limits() -> None:
@@ -127,9 +127,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self._limit_response = limit_response
         self._exclude_ips: tuple[str, ...] = tuple(exclude_ips or ())
         self._minute_buckets: dict[tuple[str, str], SlidingWindow] = {}
-        self._hour_buckets: dict[tuple[str, str], SlidingWindow] = defaultdict(
-            lambda: SlidingWindow(self._rph, 3600)
-        )
+        self._hour_buckets: dict[tuple[str, str], SlidingWindow] = {}
         self._logger = get_logger("nexus.rate_limit")
         self._last_cleanup: float = time.time()
         self._cleanup_interval: int = 300
@@ -152,6 +150,14 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if window is None or window.max_requests != max_requests:
             window = SlidingWindow(max_requests, 60)
             self._minute_buckets[key] = window
+        return window
+
+    def _hour_bucket(self, scope_key: str, client_id: str, max_requests: int) -> SlidingWindow:
+        key: tuple[str, str] = (scope_key, client_id)
+        window: Optional[SlidingWindow] = self._hour_buckets.get(key)
+        if window is None or window.max_requests != max_requests:
+            window = SlidingWindow(max_requests, 3600)
+            self._hour_buckets[key] = window
         return window
 
     def _is_excluded(self, path: str, request: Request) -> bool:
@@ -266,8 +272,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 )
 
         if rph > 0:
-            hour_key: tuple[str, str] = (scope_key, client_id)
-            hour_window: SlidingWindow = self._hour_buckets[hour_key]
+            hour_window: SlidingWindow = self._hour_bucket(scope_key, client_id, rph)
             if not await hour_window.is_allowed():
                 retry_after = hour_window.retry_after()
                 self._logger.warning(

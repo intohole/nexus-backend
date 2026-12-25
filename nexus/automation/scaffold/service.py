@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from nexus.automation import AutomationEngine
+from nexus.automation.scaffold.models import DEFAULT_RULE_NAME, NAME_MAX_LEN
 from nexus.automation.scaffold.schedule import compute_next_run, execute_rule, run_to_dict
 
 RUNS_DEFAULT_LIMIT = 20
@@ -17,7 +18,7 @@ async def create_rule(session: AsyncSession, rule_model: type, user_id: int, pay
     next_run = compute_next_run(payload.get("trigger_type"), payload.get("trigger_config"))
     rule = rule_model(
         user_id=user_id,
-        name=str(payload.get("name") or "自动化任务")[:80],
+        name=str(payload.get("name") or DEFAULT_RULE_NAME)[:NAME_MAX_LEN],
         trigger_type=str(payload.get("trigger_type") or "schedule"),
         trigger_config=payload.get("trigger_config") or {},
         action_type=str(payload.get("action_type") or ""),
@@ -49,7 +50,7 @@ async def update_rule(session: AsyncSession, rule_model: type, user_id: int,
     if rule is None:
         return None
     if payload.get("name"):
-        rule.name = str(payload["name"])[:80]
+        rule.name = str(payload["name"])[:NAME_MAX_LEN]
     if "trigger_type" in payload or "trigger_config" in payload:
         rule.trigger_type = str(payload.get("trigger_type") or rule.trigger_type)
         rule.trigger_config = payload.get("trigger_config", rule.trigger_config) or {}

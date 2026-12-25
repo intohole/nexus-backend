@@ -106,6 +106,30 @@ async def test_cancel_prevents_claim(ctx) -> None:
 
 
 @pytest.mark.asyncio()
+async def test_fail_does_not_revive_cancelled(ctx) -> None:
+    _, source = ctx
+    q = _queue(source)
+    job_id = await q.enqueue("gen", {}, max_attempts=5)
+    await q.claim("w1")
+    assert await q.cancel(job_id) is True
+    assert await q.fail(job_id, "boom") is False
+    row = await q.get(job_id)
+    assert row is not None and row["state"] == "cancelled"
+
+
+@pytest.mark.asyncio()
+async def test_cancel_clears_claim(ctx) -> None:
+    _, source = ctx
+    q = _queue(source)
+    job_id = await q.enqueue("gen", {})
+    await q.claim("w1")
+    assert await q.cancel(job_id) is True
+    rows = await q.list_jobs()
+    row = next(item for item in rows if item["id"] == job_id)
+    assert row["claimed_by"] == ""
+
+
+@pytest.mark.asyncio()
 async def test_reset_stale_requeues(ctx) -> None:
     _, source = ctx
     q = _queue(source)

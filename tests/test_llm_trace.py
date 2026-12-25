@@ -72,6 +72,17 @@ def test_tail_lines(trace_root):
     assert json.loads(tail[-1])["prompt"] == "p4"
 
 
+def test_tail_lines_multi_day_returns_newest(trace_root):
+    older = trace_root / "20260101"
+    older.mkdir()
+    newer = trace_root / "20260102"
+    newer.mkdir()
+    (older / "3.jsonl").write_text('{"p":"old"}\n{"p":"old2"}\n', encoding="utf-8")
+    (newer / "3.jsonl").write_text('{"p":"new"}\n', encoding="utf-8")
+    tail = t.tail_lines(3, 2)
+    assert json.loads(tail[-1])["p"] == "new"
+
+
 def test_image_meta_no_payload(trace_root):
     data_url = "data:image/png;base64," + "AQID" * 8
     t.set_scope(1)

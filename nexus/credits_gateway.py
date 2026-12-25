@@ -17,6 +17,8 @@ from nexus.logging import get_logger
 
 logger = get_logger("nexus.credits")
 
+WALLET_URL = "/user-center.html#wallet"
+
 # LLM 网关自动计费：kind → 计费 feature 映射（embed 是基础设施型调用，默认不计费；
 # vision 由 ironman 插桩层按请求特征判定后以 kind="vision" 进入）
 GATEWAY_KIND_FEATURE: dict[str, str] = {
@@ -114,7 +116,7 @@ class GatewayBillingMixin:
                 "balance": result.balance,
                 "cost": result.cost,
                 "charge_mode": result.charge_mode or mode,
-                "wallet_url": "/user-center.html#wallet",
+                "wallet_url": WALLET_URL,
             }
             for key in ("recovery", "overdraft", "lite_grace", "grace", "list_cost"):
                 if key in raw:
@@ -139,7 +141,7 @@ class GatewayBillingMixin:
                 "balance": result.balance,
                 "cost": result.cost,
                 "charge_mode": result.charge_mode or mode,
-                "wallet_url": "/user-center.html#wallet",
+                "wallet_url": WALLET_URL,
             }
             for key in ("recovery", "overdraft", "list_cost"):
                 if key in raw:

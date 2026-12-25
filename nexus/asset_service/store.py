@@ -23,6 +23,8 @@ from nexus.asset_service.byte_store import ByteStore
 from nexus.storage import atomic_write_text
 
 META_NAME = "meta.json"
+VIS_PUBLIC = "public"
+VIS_PRIVATE = "private"
 _ID_RE = re.compile(r"^[0-9a-f]{16}$")
 _OWNER_RE = re.compile(r"^[0-9a-zA-Z_-]{4,64}$")
 
@@ -44,7 +46,7 @@ def _norm_owner(owner: str) -> str:
 
 
 def _norm_visibility(value: str) -> str:
-    return "public" if str(value or "").strip() == "public" else "private"
+    return VIS_PUBLIC if str(value or "").strip() == VIS_PUBLIC else VIS_PRIVATE
 
 
 class AssetStore:
@@ -98,7 +100,7 @@ class AssetStore:
         record: dict[str, object],
         artifacts: dict[str, bytes],
         owner: str = "",
-        visibility: str = "private",
+        visibility: str = VIS_PRIVATE,
         source: str = "",
         fingerprint: str = "",
         asset_id: str = "",
@@ -190,7 +192,7 @@ class AssetStore:
         return metas
 
     def list_public(self, limit: int = 300) -> list[dict[str, object]]:
-        rows = [m for m in self.iter_metas() if str(m.get("visibility") or "") == "public"]
+        rows = [m for m in self.iter_metas() if str(m.get("visibility") or "") == VIS_PUBLIC]
         rows.sort(key=lambda m: int(m.get("created_at") or 0), reverse=True)
         return rows[: max(1, int(limit or 300))]
 
@@ -306,7 +308,7 @@ class AssetStore:
             return meta
         fp = str(meta.get("fingerprint") or "")
         if fp:
-            dup = self.find_fingerprint(fp, owner=key, visibility="private")
+            dup = self.find_fingerprint(fp, owner=key, visibility=VIS_PRIVATE)
             if dup is not None:
                 return dup
         artifacts: dict[str, bytes] = {}
@@ -321,7 +323,7 @@ class AssetStore:
             record=record,
             artifacts=artifacts,
             owner=key,
-            visibility="private",
+            visibility=VIS_PRIVATE,
             source=source,
             fingerprint=fp,
         )
@@ -358,7 +360,7 @@ class AssetStore:
                 shutil.rmtree(item, ignore_errors=True)
                 await self._delete_bytes(meta)
             items = [it for it in self.meta_root.iterdir() if (it / META_NAME).is_file()]
-        await self._prune_bucket(self.public_cap, lambda m: str(m.get("visibility") or "") == "public")
+        await self._prune_bucket(self.public_cap, lambda m: str(m.get("visibility") or "") == VIS_PUBLIC)
         if not self.owners_visible:
             return
         owners = {str(m.get("owner") or "") for m in (self._read_meta(it) or {} for it in items)}
@@ -368,7 +370,7 @@ class AssetStore:
             await self._prune_bucket(
                 self.personal_cap,
                 lambda m, o=owner: str(m.get("owner") or "") == o
-                and str(m.get("visibility") or "") != "public",
+                and str(m.get("visibility") or "") != VIS_PUBLIC,
             )
 
 

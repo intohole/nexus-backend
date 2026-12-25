@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from nexus.automation import AutomationContext, AutomationEngine, EventTrigger, ScheduleTrigger
 from nexus.automation.base import RuleProtocol
+from nexus.automation.scaffold.models import MESSAGE_MAX_LEN
 from nexus.utils.time import TimeUtils
 
 _RULE_FIELDS: tuple[str, ...] = (
@@ -69,7 +70,7 @@ async def execute_rule(session: AsyncSession, rule: object, run_model: type,
         run.summary = outcome.message
     rule.last_run_at = now
     rule.last_status = outcome.status
-    rule.last_message = (outcome.message or "")[:300]
+    rule.last_message = (outcome.message or "")[:MESSAGE_MAX_LEN]
     rule.next_run_at = outcome.next_run_at
     rule.run_count = int(rule.run_count or 0) + 1
     await session.flush()

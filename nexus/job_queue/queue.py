@@ -279,6 +279,8 @@ class JobQueue(_OpsMixin):
                 return False
             if worker_id is not None and row.claimed_by != worker_id:
                 return False
+            if row.state != JOB_RUNNING:
+                return False
             attempt = int(row.attempt or 0) + 1
             row.attempt = attempt
             row.error = error_text
@@ -323,7 +325,13 @@ class JobQueue(_OpsMixin):
             res = await session.execute(
                 update(JobRecord)
                 .where(JobRecord.id == job_id, JobRecord.state.in_(ACTIVE_STATES))
-                .values(state=JOB_CANCELLED, updated_at=now)
+                .values(
+                    state=JOB_CANCELLED,
+                    claimed_by="",
+                    claimed_at=None,
+                    heartbeat_at=None,
+                    updated_at=now,
+                )
                 .execution_options(synchronize_session=False)
             )
             await session.commit()

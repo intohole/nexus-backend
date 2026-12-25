@@ -144,6 +144,29 @@ async def test_poll_timeout_raises() -> None:
             )
 
 
+@pytest.mark.asyncio
+async def test_poll_non_json_5xx_raises_aigc_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            502, text="<html>bad gateway</html>", request=httpx.Request("GET", "http://t")
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(AigcError, match="轮询请求失败"):
+            await poll_task_url(
+                client,
+                "http://t/task",
+                {},
+                interval_s=0.01,
+                timeout_s=1.0,
+                get_status=lambda b: b.get("status") or "",
+                get_result=lambda b: "",
+                ok_statuses=frozenset({"succeeded"}),
+                bad_statuses=frozenset({"failed"}),
+                label="T",
+            )
+
+
 def test_dashscope_requires_key() -> None:
     with pytest.raises(AigcUnavailableError, match="dashscope api_key"):
         DashscopeClient(api_key="")._require_key()

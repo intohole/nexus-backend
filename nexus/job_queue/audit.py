@@ -14,18 +14,19 @@ from nexus.audit import log_audit
 from nexus.job_queue.models import Job
 from nexus.logging import get_logger
 from nexus.notify_api import send_admin_email
+from nexus.utils.background import spawn_background
 
 logger = get_logger("nexus.job_queue.audit")
 
 
 def _schedule(coro: "Coroutine[object, object, None]") -> None:
     try:
-        loop = asyncio.get_running_loop()
+        asyncio.get_running_loop()
     except RuntimeError:
         logger.warning("job audit skipped: no running event loop")
         coro.close()
         return
-    loop.create_task(coro)
+    spawn_background(coro)
 
 
 class JobAuditor:

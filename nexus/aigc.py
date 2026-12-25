@@ -2,9 +2,9 @@
 
 轮询骨架 poll_task_url 单源（nexus.volc._poll_ark_task / PiYing wanx / kling
 三副本收敛，r343）。异常类 AigcError/AigcUnavailableError 为 AIGC 供应商
-通用失败/未配置语义（火山面经 nexus.volc 别名 VolcArkError 兼容）；定价
-沿用 PiYing 生产现值（wanx=14 / cosyvoice=1 / kling=350 分），配置经构造
-参数注入，本模块不读任何环境变量。
+通用失败/未配置语义（火山面经 nexus.volc 别名 VolcArkError 兼容）；成本单价
+经构造参数注入（默认值 _DEFAULT_*_COST_CENTS 为舰队基准价，非对应租户须显式
+覆盖自家价格），本模块不读任何环境变量。
 """
 
 from __future__ import annotations
@@ -18,6 +18,15 @@ from pathlib import Path
 
 import httpx
 import jwt
+
+_PROMPT_CAP = 2000
+_DEFAULT_WANX_COST_CENTS = 14
+_DEFAULT_COSYVOICE_COST_CENTS = 1
+_DEFAULT_KLING_COST_CENTS = 350
+_WANX_POLL_INTERVAL_S = 4.0
+_WANX_POLL_TIMEOUT_S = 600.0
+_KLING_POLL_INTERVAL_S = 6.0
+_KLING_POLL_TIMEOUT_S = 900.0
 
 
 class AigcError(Exception):
@@ -53,7 +62,11 @@ async def poll_task_url(
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
         detail = await client.get(url, headers=headers)
-        body = detail.json()
+        try:
+            detail.raise_for_status()
+            body = detail.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise AigcError(f"{label}轮询请求失败: {type(exc).__name__}") from exc
         status = get_status(body)
         if status in ok_statuses:
             result = get_result(body)
@@ -77,8 +90,8 @@ class DashscopeClient:
         cosyvoice_model: str = "cosyvoice-v2",
         cosyvoice_voice: str = "longxiaochun",
         transport: httpx.AsyncBaseTransport | None = None,
-        wanx_cost_cents: int = 14,
-        cosyvoice_cost_cents: int = 1,
+        wanx_cost_cents: int = _DEFAULT_WANX_COST_CENTS,
+        cosyvoice_cost_cents: int = _DEFAULT_COSYVOICE_COST_CENTS,
     ) -> None:
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
@@ -101,7 +114,7 @@ class DashscopeClient:
         headers = {"Authorization": f"Bearer {api_key}", "X-DashScope-Async": "enable"}
         payload = {
             "model": self.wanx_model,
-            "input": {"prompt": prompt[:2000]},
+            "input": {"prompt": prompt[:_PROMPT_CAP]},
             "parameters": {"size": "1080*1920", "n": 1},
         }
         async with httpx.AsyncClient(timeout=60.0, transport=self._transport) as client:
@@ -118,8 +131,8 @@ class DashscopeClient:
                 client,
                 f"{self.base_url}/api/v1/tasks/{task_id}",
                 {"Authorization": f"Bearer {api_key}"},
-                interval_s=4.0,
-                timeout_s=600.0,
+                interval_s=_WANX_POLL_INTERVAL_S,
+                timeout_s=_WANX_POLL_TIMEOUT_S,
                 get_status=lambda b: (b.get("output") or {}).get("task_status") or "",
                 get_result=_wanx_result_url,
                 ok_statuses=frozenset({"SUCCEEDED"}),
@@ -128,7 +141,10 @@ class DashscopeClient:
                 task_id=task_id,
             )
             downloaded = await client.get(url)
-            downloaded.raise_for_status()
+            try:
+                downloaded.raise_for_status()
+            except httpx.HTTPError as exc:
+                raise AigcError(f"通义万相结果下载失败: {type(exc).__name__}") from exc
             await asyncio.to_thread(out_path.write_bytes, downloaded.content)
         return AigcResult(provider="wanx", model=self.wanx_model, cost_cents=self.wanx_cost_cents)
 
@@ -136,7 +152,7 @@ class DashscopeClient:
         api_key = self._require_key()
         payload = {
             "model": self.cosyvoice_model,
-            "input": {"text": text[:2000], "voice": self.cosyvoice_voice},
+            "input": {"text": text[:_PROMPT_CAP], "voice": self.cosyvoice_voice},
         }
         async with httpx.AsyncClient(timeout=120.0, transport=self._transport) as client:
             response = await client.post(
@@ -163,7 +179,7 @@ class KlingClient:
         model: str = "kling-v1",
         mode: str = "std",
         transport: httpx.AsyncBaseTransport | None = None,
-        kling_cost_cents: int = 350,
+        kling_cost_cents: int = _DEFAULT_KLING_COST_CENTS,
     ) -> None:
         self.access_key = access_key
         self.secret_key = secret_key
@@ -190,11 +206,12 @@ class KlingClient:
         self, prompt: str, image_path: Path, out_path: Path, duration: int = 5
     ) -> AigcResult:
         headers = {"Authorization": f"Bearer {self._jwt_token()}"}
+        image_b64 = await asyncio.to_thread(_b64_data, image_path)
         payload = {
             "model_name": self.model,
             "mode": self.mode,
-            "image": _b64_data(image_path),
-            "prompt": prompt[:2000],
+            "image": image_b64,
+            "prompt": prompt[:_PROMPT_CAP],
             "duration": str(duration),
             "aspect_ratio": "9:16",
             "cfg_scale": 0.5,
@@ -213,8 +230,8 @@ class KlingClient:
                 client,
                 f"{self.base_url}/v1/videos/image2video/{task_id}",
                 headers,
-                interval_s=6.0,
-                timeout_s=900.0,
+                interval_s=_KLING_POLL_INTERVAL_S,
+                timeout_s=_KLING_POLL_TIMEOUT_S,
                 get_status=lambda b: ((b.get("data") or {}).get("task_status")) or "",
                 get_result=_kling_result_url,
                 ok_statuses=frozenset({"succeed"}),
@@ -223,7 +240,10 @@ class KlingClient:
                 task_id=task_id,
             )
             downloaded = await client.get(url)
-            downloaded.raise_for_status()
+            try:
+                downloaded.raise_for_status()
+            except httpx.HTTPError as exc:
+                raise AigcError(f"可灵结果下载失败: {type(exc).__name__}") from exc
             await asyncio.to_thread(out_path.write_bytes, downloaded.content)
         return AigcResult(provider="kling", model=self.model, cost_cents=self.kling_cost_cents)
 

@@ -281,10 +281,10 @@ def _trace_files(scope: object) -> list[Path]:
     if not root.exists():
         return []
     files: list[Path] = []
-    for day in sorted(root.iterdir(), key=lambda p: p.name, reverse=True):
+    for day in sorted(root.iterdir(), key=lambda p: p.name):
         if not day.is_dir() or not day.name.isdigit():
             continue
-        for name in (f"{bucket}.jsonl", f"{bucket}.prev", f"{bucket}.err.jsonl"):
+        for name in (f"{bucket}.prev", f"{bucket}.jsonl", f"{bucket}.err.jsonl"):
             path = day / name
             if path.exists():
                 files.append(path)

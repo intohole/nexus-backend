@@ -250,6 +250,11 @@ class TTSStreamSession(_WsStreamCloser):
                 raise VolcArkError(f"豆包TTS 会话被拒: event={frame.event}")
 
 
+_DEFAULT_SEEDREAM_COST_CENTS = 21
+_DEFAULT_SEEDANCE_COST_CENTS = 500
+_DEFAULT_TTS_COST_CENTS = 1
+
+
 class VolcArkClient:
     """方舟生图/视频 + seed-tts-2.0 语音合成。参数全部构造注入。"""
 
@@ -263,9 +268,9 @@ class VolcArkClient:
         tts_voice: str = "zh_female_gaolengyujie_uranus_bigtts",
         tts_sample_rate: int = 24000,
         transport: httpx.AsyncBaseTransport | None = None,
-        seedream_cost_cents: int = 21,
-        seedance_cost_cents: int = 500,
-        tts_cost_cents: int = 1,
+        seedream_cost_cents: int = _DEFAULT_SEEDREAM_COST_CENTS,
+        seedance_cost_cents: int = _DEFAULT_SEEDANCE_COST_CENTS,
+        tts_cost_cents: int = _DEFAULT_TTS_COST_CENTS,
     ) -> None:
         self.ark_api_key = ark_api_key
         self.ark_base_url = ark_base_url
@@ -304,7 +309,7 @@ class VolcArkClient:
             "watermark": False,
         }
         if ref_images:
-            payload["image"] = [self._to_data_url(p) for p in ref_images]
+            payload["image"] = [await asyncio.to_thread(self._to_data_url, p) for p in ref_images]
         async with httpx.AsyncClient(timeout=300.0, transport=self._transport) as client:
             response = await client.post(
                 f"{self.ark_base_url}/images/generations",
@@ -325,7 +330,7 @@ class VolcArkClient:
         self, prompt: str, image_path: Path, out_path: Path, duration: int = 5
     ) -> ArkResult:
         api_key = self._require_ark()
-        image_url = self._to_data_url(image_path)
+        image_url = await asyncio.to_thread(self._to_data_url, image_path)
         text = f"{prompt} --ratio adaptive --duration {duration}"
         async with httpx.AsyncClient(timeout=60.0, transport=self._transport) as client:
             submit = await client.post(
