@@ -17,7 +17,7 @@ from nexus.tonekit_sdk.models import (
 _DEFAULT_TIMEOUT_S = 10.0
 _WAV_TIMEOUT_S = 30.0
 _WAIT_INTERVAL_S = 0.6
-_STATUSES = ("running", "succeeded", "failed", "cancelled")
+_STATUSES = ("queued", "running", "succeeded", "failed", "cancelled")
 
 _SPEC = kit_sdk_base.KitSpec(
     noun="音频",
