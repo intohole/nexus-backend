@@ -23,6 +23,12 @@ def _client(handler) -> wx.WanxiangClient:
     return wx.WanxiangClient(base_url="http://wx.test", transport=httpx.MockTransport(handler))
 
 
+def test_upload_uses_generous_write_timeout() -> None:
+    client = wx.WanxiangClient(base_url="http://wx.test")
+    assert client._upload_timeout.write is not None and client._upload_timeout.write >= 120.0
+    assert client._upload_timeout.connect is not None and client._upload_timeout.connect <= 15.0
+
+
 @pytest.mark.asyncio
 async def test_upload_passes_alias_in_form(token):
     seen: dict = {}

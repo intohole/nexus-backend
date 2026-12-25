@@ -24,6 +24,9 @@ from nexus.trace import outbound_headers
 
 logger = get_logger("nexus.wanxiang")
 
+_UPLOAD_TIMEOUT = httpx.Timeout(connect=10.0, read=180.0, write=180.0, pool=10.0)
+
+
 def get_wanxiang_base_url() -> str:
     env_url = os.environ.get("WANXIANG_BASE_URL", "").rstrip("/")
     if env_url:
@@ -40,10 +43,13 @@ class WanxiangError(RuntimeError):
 
 class WanxiangClient:
 
-    def __init__(self, base_url: str = "", timeout: float = 30.0, transport: httpx.AsyncBaseTransport | None = None):
+    def __init__(self, base_url: str = "", timeout: float = 30.0,
+                 transport: httpx.AsyncBaseTransport | None = None,
+                 upload_timeout: httpx.Timeout | None = None):
         self._base_url = (base_url or get_wanxiang_base_url()).rstrip("/")
         self._timeout = timeout
         self._transport = transport
+        self._upload_timeout = upload_timeout or _UPLOAD_TIMEOUT
 
     async def upload(
         self,
@@ -72,7 +78,7 @@ class WanxiangClient:
         if alias:
             data["alias"] = alias
         files = {"file": (filename or "file", content, mime_type or "application/octet-stream")}
-        async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
+        async with httpx.AsyncClient(timeout=self._upload_timeout, transport=self._transport) as client:
             resp = await client.post(f"{self._base_url}/api/v1/assets/upload", headers=headers, files=files, data=data)
         if resp.status_code != 200:
             detail = _detail(resp)
