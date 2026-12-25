@@ -141,6 +141,30 @@ TASK_KNOWN_VALUES: frozenset[str] = (
     frozenset(TASK_BUDGETS) | frozenset(TASK_ALIASES) | TASK_NEUTRAL_VALUES
 )
 
+
+def _refresh_known_values() -> None:
+    global TASK_KNOWN_VALUES
+    TASK_KNOWN_VALUES = (
+        frozenset(TASK_BUDGETS) | frozenset(TASK_ALIASES) | TASK_NEUTRAL_VALUES
+    )
+
+
+def register_task_budget(task_type: str, budget: TaskBudget) -> None:
+    TASK_BUDGETS[task_type] = budget
+    _refresh_known_values()
+
+
+def register_task_alias(alias: str, target: str) -> None:
+    TASK_ALIASES[alias] = target
+    _refresh_known_values()
+
+
+def register_task_type_neutral(task_type: str) -> None:
+    global TASK_NEUTRAL_VALUES
+    TASK_NEUTRAL_VALUES = TASK_NEUTRAL_VALUES | {task_type}
+    _refresh_known_values()
+
+
 _task_type_warned: set[str] = set()
 
 
@@ -173,4 +197,7 @@ __all__ = [
     "TASK_KNOWN_VALUES",
     "resolve_effective_budget",
     "canonicalize_task_type",
+    "register_task_budget",
+    "register_task_alias",
+    "register_task_type_neutral",
 ]

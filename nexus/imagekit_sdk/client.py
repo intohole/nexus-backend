@@ -1,11 +1,9 @@
 """画材 imageKit 素材 SDK：提交文字/参考图描述产出异步任务，轮询取回 PNG 素材。"""
 from __future__ import annotations
 
-import asyncio
-import os
-
 import httpx
 
+from nexus import kit_sdk_base
 from nexus.discovery import resolve_cached
 from nexus.imagekit_sdk.models import (
     ImageAssetServiceError,
@@ -26,19 +24,22 @@ _MAX_PNG_BYTES = 8 * 1024 * 1024
 _MAX_DIM = 8192
 _STATUSES = ("queued", "running", "succeeded", "failed", "cancelled")
 
+_SPEC = kit_sdk_base.KitSpec(
+    noun="素材",
+    env_var="IMAGEKIT_BASE_URL",
+    discovery_name="imageKit",
+    unavailable_exc=ImageAssetServiceUnavailable,
+    error_exc=ImageAssetServiceError,
+    statuses=_STATUSES,
+)
+
 
 def base_url() -> str:
-    env = os.environ.get("IMAGEKIT_BASE_URL", "").strip().rstrip("/")
-    if env:
-        return env
-    try:
-        return resolve_cached("imageKit").rstrip("/")
-    except Exception:
-        return ""
+    return kit_sdk_base.resolve_base_url(_SPEC, resolve_cached)
 
 
 def available() -> bool:
-    return bool(base_url())
+    return kit_sdk_base.available(base_url())
 
 
 async def _request(
@@ -48,42 +49,17 @@ async def _request(
     payload: dict[str, object] | None = None,
     timeout_s: float = _DEFAULT_TIMEOUT_S,
 ) -> tuple[int, dict[str, object]]:
-    url = base_url()
-    if not url:
-        raise ImageAssetServiceUnavailable("素材服务地址不可用")
-    try:
-        async with httpx.AsyncClient(timeout=timeout_s) as client:
-            if method == "GET":
-                response = await client.get(f"{url}{path}")
-            else:
-                response = await client.post(f"{url}{path}", json=payload or {})
-            body: object = response.json() if response.content else {}
-    except httpx.HTTPError as exc:
-        raise ImageAssetServiceUnavailable(f"素材服务不可达：{type(exc).__name__}") from exc
-    return response.status_code, body if isinstance(body, dict) else {}
+    return await kit_sdk_base.request(
+        httpx, base_url(), _SPEC, method, path, payload=payload, timeout_s=timeout_s,
+    )
 
 
 async def _get_bytes(path: str, timeout_s: float = _IMAGE_TIMEOUT_S) -> bytes:
-    url = base_url()
-    if not url:
-        raise ImageAssetServiceUnavailable("素材服务地址不可用")
-    try:
-        async with httpx.AsyncClient(timeout=timeout_s) as client:
-            response = await client.get(f"{url}{path}")
-    except httpx.HTTPError as exc:
-        raise ImageAssetServiceUnavailable(f"素材服务不可达：{type(exc).__name__}") from exc
-    if response.status_code == 404:
-        raise ImageAssetServiceError("素材不存在或已过期")
-    if response.status_code != 200:
-        raise ImageAssetServiceError(f"素材服务返回 HTTP {response.status_code}")
-    return response.content
+    return await kit_sdk_base.get_bytes(httpx, base_url(), _SPEC, path, timeout_s=timeout_s)
 
 
 def _error_detail(data: dict[str, object], code: int) -> str:
-    detail = data.get("detail")
-    if detail:
-        return str(detail)
-    return f"素材服务返回 HTTP {code}"
+    return kit_sdk_base.error_detail(_SPEC, data, code)
 
 
 def _check_png(data: bytes) -> None:
@@ -120,12 +96,7 @@ def _parse_image(raw: object) -> ImageRef | None:
 
 
 def _parse_task(data: dict[str, object]) -> ImageTask:
-    task_id = str(data.get("task_id") or "").strip()
-    if not task_id:
-        raise ImageAssetServiceError("素材服务响应缺少 task_id")
-    status = str(data.get("status") or "").strip()
-    if status not in _STATUSES:
-        raise ImageAssetServiceError(f"素材服务响应状态异常：{status[:40]}")
+    task_id, status = kit_sdk_base.task_header(_SPEC, data)
     return ImageTask(
         task_id=task_id,
         status=status,
@@ -199,25 +170,24 @@ async def cancel_image_task(
     return bool(data.get("ok"))
 
 
+def _require_image(task: ImageTask) -> None:
+    if task.image is None:
+        raise ImageAssetServiceError("素材任务成功但缺少素材结果")
+
+
 async def wait_image(
     task_id: str, *, timeout_s: float = 180.0, interval_s: float = _WAIT_INTERVAL_S,
 ) -> ImageTask:
-    loop = asyncio.get_running_loop()
-    deadline = loop.time() + max(0.0, float(timeout_s))
-    interval = max(0.05, float(interval_s))
-    while True:
-        task = await get_image_task(task_id)
-        if task.status == "succeeded":
-            if task.image is None:
-                raise ImageAssetServiceError("素材任务成功但缺少素材结果")
-            return task
-        if task.status in ("failed", "cancelled"):
-            message = task.error or ("任务已取消" if task.status == "cancelled" else "素材生成失败")
-            raise ImageAssetTaskFailed(message, task.status)
-        remaining = deadline - loop.time()
-        if remaining <= 0:
-            raise ImageAssetTaskTimeout(f"等待素材任务超时（{timeout_s:.0f}s）")
-        await asyncio.sleep(min(interval, remaining))
+    return await kit_sdk_base.wait_task(
+        get_image_task,
+        task_id,
+        spec=_SPEC,
+        timeout_s=timeout_s,
+        interval_s=interval_s,
+        failure_exc=ImageAssetTaskFailed,
+        timeout_exc=ImageAssetTaskTimeout,
+        on_ready=_require_image,
+    )
 
 
 async def fetch_image(asset_id: str, *, timeout_s: float = _IMAGE_TIMEOUT_S) -> bytes:

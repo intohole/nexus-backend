@@ -37,4 +37,21 @@ def reset_feature_flags() -> None:
     _flags = None
 
 
-__all__ = ["reset_feature_flags"]
+_REGISTERED_FLAGS: dict[str, tuple[str, bool]] = {}
+
+
+def register_feature_flag(name: str, *, env_var: str = "", default: bool = False) -> None:
+    _REGISTERED_FLAGS[name] = (env_var, default)
+
+
+def get_flag(name: str) -> bool:
+    spec = _REGISTERED_FLAGS.get(name)
+    if spec is not None:
+        env_var, default = spec
+        if env_var:
+            return os.getenv(env_var, "").lower() in _TRUTHY
+        return default
+    return bool(getattr(get_feature_flags(), name, False))
+
+
+__all__ = ["reset_feature_flags", "register_feature_flag", "get_flag"]
