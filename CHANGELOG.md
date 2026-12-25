@@ -2,6 +2,23 @@
 
 # Changelog
 
+## [1.280.0] - 2026-12-25
+
+### 中间件深度 review 13 项修复（限流小时窗 / 取证顺序 / 作业取消态 / 去写死收归）
+
+- **fix(rate_limit)［小时窗］**: `RateLimitMiddleware` 小时窗改按生效档（路由 `PathRule` / Lion 覆盖）建窗并随档重建（新增 `_hour_bucket`，与分钟窗同构）——修复按路由小时限流在全局 `global_rph=0` 时全量 429、以及 Lion 小时级动态覆盖失效。
+- **fix(llm_trace)［取证顺序］**: `_trace_files` 改「旧→新」枚举，`tail_lines`/`read_traces` 返回最新记录（原跨天/分片时取到最旧）。
+- **fix(job_queue)［取消态］**: `fail()` 增 `state==RUNNING` 守卫、`cancel()` 清租约字段，杜绝已取消作业被执行异常复活重排。
+- **fix(job_queue)［审计持引用］**: 审计/告警钩子改用 `nexus.utils.spawn_background` 持有 Task 引用（防 GC 静默丢弃审计/告警）。
+- **fix(asset_service)［越界/可见性］**: `LocalByteStore._path` 改 `parents` 包含判定（原裸 `startswith` 可越界到同级同前缀目录）；可见性抽 `VIS_PUBLIC/VIS_PRIVATE` 常量。
+- **fix(aigc)［错误归类/阻塞读/去写死］**: 轮询与下载统一归 `AigcError`（`raise_for_status`+JSON 兜底）；读图改 `asyncio.to_thread`；轮询间隔/超时/prompt 截断抽模块常量；`*_cost_cents` 抽 `_DEFAULT_*` 具名常量（默认值不变，非对应租户须显式注入）。
+- **fix(volc)**: 同步读图改 `asyncio.to_thread`；成本单价抽具名常量。
+- **fix(credits_gateway)**: 钱包路由抽 `WALLET_URL` 常量去重。
+- **refactor(feature_flags/rate_limit)**: 布尔环境变量解析统一走 `nexus.utils.safe_bool` 单源（消除含/不含 `on` 的分叉）。
+- **refactor(automation/scaffold)**: 字段长度 `80/300` 与默认名抽常量跨层单源。
+- **公开面（自 1.277.0 未发版累积）新导出**：`nexus.agent_toolkit`（WorkspaceFS/WorkspaceCaps/WorkspaceError/Validator/render_lines/build_workspace_registry/build_workspace_tools）、`nexus.kit_sdk_base`（KitSpec/request/get_bytes/resolve_base_url/available/task_header/error_detail/wait_task）、`nexus.lion_watch`（LionWatcher）、`nexus.feature_flags`（get_flag/register_feature_flag）、`nexus.llm_budget`（register_task_alias/register_task_budget/register_task_type_neutral）。
+- **守底**：新增 5 条回归测试（限流小时窗×2 / 多天取证顺序 / 取消不复活 / aigc 5xx 归 AigcError）；除并行会话 WIP 的 surface 门禁外全量绿。
+
 ## [1.277.0] - 2026-12-24
 
 ### 底座审计/告警与延迟分位（r355·nexus.job_queue·JobAuditor + 延迟直方图）
