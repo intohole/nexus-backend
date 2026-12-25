@@ -28,12 +28,12 @@ _UPLOAD_TIMEOUT = httpx.Timeout(connect=10.0, read=180.0, write=180.0, pool=10.0
 
 
 def get_wanxiang_base_url() -> str:
+    cached = resolve_cached("wanxiang")
+    if cached:
+        return cached.rstrip("/")
     env_url = os.environ.get("WANXIANG_BASE_URL", "").rstrip("/")
     if env_url:
         return env_url
-    cached = resolve_cached("wanxiang")
-    if cached:
-        return cached
     return get_registry().bootstrap("wanxiang")
 
 

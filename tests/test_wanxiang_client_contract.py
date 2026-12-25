@@ -29,6 +29,14 @@ def test_upload_uses_generous_write_timeout() -> None:
     assert client._upload_timeout.connect is not None and client._upload_timeout.connect <= 15.0
 
 
+def test_base_url_prefers_discovery_over_env(monkeypatch) -> None:
+    monkeypatch.setenv("WANXIANG_BASE_URL", "http://10.100.0.4:8001")
+    monkeypatch.setattr(wx, "resolve_cached", lambda name: "http://10.100.0.4:8017" if name == "wanxiang" else "")
+    assert wx.get_wanxiang_base_url() == "http://10.100.0.4:8017"
+    monkeypatch.setattr(wx, "resolve_cached", lambda name: "")
+    assert wx.get_wanxiang_base_url() == "http://10.100.0.4:8001"
+
+
 @pytest.mark.asyncio
 async def test_upload_self_heals_on_connect_error(monkeypatch, token):
     calls = {"n": 0, "refresh": 0}
