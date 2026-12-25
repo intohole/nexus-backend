@@ -77,6 +77,8 @@ class DashscopeClient:
         cosyvoice_model: str = "cosyvoice-v2",
         cosyvoice_voice: str = "longxiaochun",
         transport: httpx.AsyncBaseTransport | None = None,
+        wanx_cost_cents: int = 14,
+        cosyvoice_cost_cents: int = 1,
     ) -> None:
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
@@ -84,6 +86,8 @@ class DashscopeClient:
         self.cosyvoice_model = cosyvoice_model
         self.cosyvoice_voice = cosyvoice_voice
         self._transport = transport
+        self.wanx_cost_cents = wanx_cost_cents
+        self.cosyvoice_cost_cents = cosyvoice_cost_cents
 
     def _require_key(self) -> str:
         if not self.api_key:
@@ -126,7 +130,7 @@ class DashscopeClient:
             downloaded = await client.get(url)
             downloaded.raise_for_status()
             await asyncio.to_thread(out_path.write_bytes, downloaded.content)
-        return AigcResult(provider="wanx", model=self.wanx_model, cost_cents=14)
+        return AigcResult(provider="wanx", model=self.wanx_model, cost_cents=self.wanx_cost_cents)
 
     async def synthesize_speech(self, text: str, out_path: Path) -> AigcResult:
         api_key = self._require_key()
@@ -145,7 +149,7 @@ class DashscopeClient:
             if not audio_b64:
                 raise AigcError("CosyVoice 返回空音频")
             await asyncio.to_thread(out_path.write_bytes, base64.b64decode(audio_b64))
-        return AigcResult(provider="cosyvoice", model=self.cosyvoice_model, cost_cents=1)
+        return AigcResult(provider="cosyvoice", model=self.cosyvoice_model, cost_cents=self.cosyvoice_cost_cents)
 
 
 class KlingClient:
@@ -159,6 +163,7 @@ class KlingClient:
         model: str = "kling-v1",
         mode: str = "std",
         transport: httpx.AsyncBaseTransport | None = None,
+        kling_cost_cents: int = 350,
     ) -> None:
         self.access_key = access_key
         self.secret_key = secret_key
@@ -166,6 +171,7 @@ class KlingClient:
         self.model = model
         self.mode = mode
         self._transport = transport
+        self.kling_cost_cents = kling_cost_cents
 
     def _jwt_token(self) -> str:
         if not self.access_key or not self.secret_key:
@@ -219,7 +225,7 @@ class KlingClient:
             downloaded = await client.get(url)
             downloaded.raise_for_status()
             await asyncio.to_thread(out_path.write_bytes, downloaded.content)
-        return AigcResult(provider="kling", model=self.model, cost_cents=350)
+        return AigcResult(provider="kling", model=self.model, cost_cents=self.kling_cost_cents)
 
 
 def _wanx_result_url(body: dict) -> str:

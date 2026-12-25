@@ -263,6 +263,9 @@ class VolcArkClient:
         tts_voice: str = "zh_female_gaolengyujie_uranus_bigtts",
         tts_sample_rate: int = 24000,
         transport: httpx.AsyncBaseTransport | None = None,
+        seedream_cost_cents: int = 21,
+        seedance_cost_cents: int = 500,
+        tts_cost_cents: int = 1,
     ) -> None:
         self.ark_api_key = ark_api_key
         self.ark_base_url = ark_base_url
@@ -272,6 +275,9 @@ class VolcArkClient:
         self.tts_voice = tts_voice
         self.tts_sample_rate = tts_sample_rate
         self._transport = transport
+        self.seedream_cost_cents = seedream_cost_cents
+        self.seedance_cost_cents = seedance_cost_cents
+        self.tts_cost_cents = tts_cost_cents
 
     def _require_ark(self) -> str:
         if not self.ark_api_key:
@@ -313,7 +319,7 @@ class VolcArkClient:
             if not b64:
                 raise VolcArkError("Seedream 返回空图")
             await asyncio.to_thread(out_path.write_bytes, base64.b64decode(b64))
-        return ArkResult(provider="seedream", model=self.seedream_model, cost_cents=21)
+        return ArkResult(provider="seedream", model=self.seedream_model, cost_cents=self.seedream_cost_cents)
 
     async def generate_video(
         self, prompt: str, image_path: Path, out_path: Path, duration: int = 5
@@ -343,7 +349,7 @@ class VolcArkClient:
             downloaded = await client.get(video_url)
             downloaded.raise_for_status()
             await asyncio.to_thread(out_path.write_bytes, downloaded.content)
-        return ArkResult(provider="seedance", model=self.seedance_model, cost_cents=500)
+        return ArkResult(provider="seedance", model=self.seedance_model, cost_cents=self.seedance_cost_cents)
 
     async def _poll_ark_task(
         self, client: httpx.AsyncClient, api_key: str, task_id: str
@@ -381,6 +387,6 @@ class VolcArkClient:
         if not audio:
             raise VolcArkError("豆包TTS 会话完成但无音频数据")
         await asyncio.to_thread(out_path.write_bytes, b"".join(audio))
-        return ArkResult(provider="doubao", model=_TTS_RESOURCE_ID, cost_cents=1)
+        return ArkResult(provider="doubao", model=_TTS_RESOURCE_ID, cost_cents=self.tts_cost_cents)
 
 __all__ = ["VolcArkClient", "VolcArkError", "VolcArkUnavailableError"]
