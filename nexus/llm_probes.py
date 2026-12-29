@@ -33,6 +33,37 @@ _EMBED_DIM_WARN_SEEN: set[tuple[int, int]] = set()
 _EMBED_DIM_WARN_COUNT: dict[str, int] = {"warnings": 0}
 
 
+def _usage_from_tokens(tok_usage: object, model: str) -> Optional[dict]:
+    """extract 聚合 usage → 网关计费原料（prompt/completion/cached + 实际模型名）。"""
+    prompt_tokens = int(getattr(tok_usage, "prompt_tokens", 0) or 0)
+    completion_tokens = int(getattr(tok_usage, "completion_tokens", 0) or 0)
+    if prompt_tokens <= 0 and completion_tokens <= 0:
+        return None
+    from datetime import datetime, timezone
+    return {
+        "input_tokens": prompt_tokens,
+        "output_tokens": completion_tokens,
+        "cached_tokens": int(getattr(tok_usage, "cached_tokens", 0) or 0),
+        "model": str(model or ""),
+        "called_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def _usage_from_embed(embed_usage: object) -> Optional[dict]:
+    """embed EmbedUsage → 网关计费原料（输入侧计费，输出恒 0）。"""
+    prompt_tokens = int(getattr(embed_usage, "prompt_tokens", 0) or 0)
+    if prompt_tokens <= 0:
+        return None
+    from datetime import datetime, timezone
+    return {
+        "input_tokens": prompt_tokens,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "model": str(getattr(embed_usage, "model", "") or ""),
+        "called_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
 def _check_embed_dimensions(result: Optional[list[list[float]]]) -> None:
     """embed 回执维度 vs Lion embedding_dimensions warn-only 守底（r264 刀D）。
 
@@ -155,7 +186,11 @@ class LLMProbesMixin:
         task_type: Optional[str] = None,
     ) -> Optional[object]:
         await configure_ironman()
-        from ironman import extract as _extract
+        try:
+            from ironman import extract_with_usage as _extract_usage
+        except ImportError:
+            _extract_usage = None
+        from ironman import extract as _extract_plain
         from ironman.types import LLMOptions
 
         canonical_task_type: Optional[str] = canonicalize_task_type(task_type)
@@ -171,15 +206,17 @@ class LLMProbesMixin:
 
         async def _do() -> object:
             with credits_gateway_handled():
-                return await _extract(
-                    prompt=prompt,
-                    schema=schema,
-                    llm=LLMOptions(
-                        temperature=budget_temp,
-                        max_tokens=budget_max,
-                        extra={"task_type": canonical_task_type} if canonical_task_type else None,
-                    ),
+                llm_opts = LLMOptions(
+                    temperature=budget_temp,
+                    max_tokens=budget_max,
+                    extra={"task_type": canonical_task_type} if canonical_task_type else None,
                 )
+                if _extract_usage is not None:
+                    data, tok_usage, used_model = await _extract_usage(
+                        prompt=prompt, schema=schema, llm=llm_opts
+                    )
+                    return (data, tok_usage, used_model)
+                return (await _extract_plain(prompt=prompt, schema=schema, llm=llm_opts), None, "")
 
         try:
             async with llm_telemetry("extract", app_name, request_id) as (metrics, start):
@@ -192,12 +229,13 @@ class LLMProbesMixin:
                         raise
                     await record_llm_outcome(entry_key, None, result)
                     return result
-                result: object = await with_llm_retry(
+                result, tok_usage, used_model = await with_llm_retry(
                     _do_with_circuit, timeout, effective_retries(max_retries)
                 )
-                metrics.record(app_name, "unknown", time.monotonic() - start, tokens=0, error=None)
+                metrics.record(app_name, "unknown", time.monotonic() - start, tokens=int(getattr(tok_usage, "total_tokens", 0) or 0), error=None)
                 await _meter("extract", app_name, request_id, start=start, feature=feature)
-                await _charge("extract", app_name, request_id)
+                await _charge("extract", app_name, request_id, model=used_model,
+                              usage=_usage_from_tokens(tok_usage, used_model))
                 logger.info(
                     "LLM extract completed [req_id=%s, app=%s, latency=%.2fs]",
                     request_id, app_name, time.monotonic() - start,
@@ -225,22 +263,30 @@ class LLMProbesMixin:
             set_outbound_request_id(ensure_request_id())
         except ImportError:
             pass
-        from ironman import embed as _embed
+        try:
+            from ironman import embed_with_usage as _embed_usage
+        except ImportError:
+            _embed_usage = None
+        from ironman import embed as _embed_plain
 
         app_name: str = resolve_app_name()
         request_id: str = get_request_id() or "-"
         await _preflight("embed")
 
-        async def _do() -> list[list[float]]:
+        async def _do() -> object:
             with credits_gateway_handled():
-                return await _embed(text=texts)
+                if _embed_usage is not None:
+                    return await _embed_usage(text=texts)
+                return (await _embed_plain(text=texts), None)
 
         try:
-            result = await with_llm_retry(_do, timeout, effective_retries(max_retries))
-            _check_embed_dimensions(result)
+            vectors, embed_usage = await with_llm_retry(_do, timeout, effective_retries(max_retries))
+            _check_embed_dimensions(vectors)
             await _meter("embed", app_name, request_id, calls=len(texts) or 1, feature=feature)
-            await _charge("embed", app_name, request_id)
-            return result
+            await _charge("embed", app_name, request_id,
+                          model=str(getattr(embed_usage, "model", "") or ""),
+                          usage=_usage_from_embed(embed_usage))
+            return vectors
         except Exception as e:
             logger.error("Embed failed: %s: %s", type(e).__name__, e or "(无错误详情)")
             if raise_on_error:

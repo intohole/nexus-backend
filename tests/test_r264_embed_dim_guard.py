@@ -82,10 +82,11 @@ def test_embed_pipeline_warn_not_block(monkeypatch, caplog):
     async def scenario():
         monkeypatch.setattr("nexus.ironman.get_bootstrap", lambda: _FakeBootstrap(4))
 
-        async def fake_embed(*, text):
-            return [[0.1] * 9 for _ in text]
+        async def fake_embed(*, text, **kwargs):
+            from ironman._facade_surfaces import EmbedUsage
+            return [[0.1] * 9 for _ in text], EmbedUsage(prompt_tokens=len(text), total_tokens=len(text), model="embedding-3")
 
-        monkeypatch.setattr("ironman.embed", fake_embed)
+        monkeypatch.setattr("ironman.embed_with_usage", fake_embed)
 
         async def fake_noop(*args, **kwargs):
             return None
