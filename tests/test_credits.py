@@ -209,7 +209,7 @@ def test_gateway_feature_default_kinds():
     assert CreditsService.gateway_feature("chat") == "chat"
     assert CreditsService.gateway_feature("chat_stream") == "chat"
     assert CreditsService.gateway_feature("extract") == "extract"
-    assert CreditsService.gateway_feature("embed") == ""
+    assert CreditsService.gateway_feature("embed") == "embed"
     assert CreditsService.gateway_feature("unknown") == ""
 
 

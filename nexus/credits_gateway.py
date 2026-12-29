@@ -19,7 +19,8 @@ logger = get_logger("nexus.credits")
 
 WALLET_URL = "/user-center.html#wallet"
 
-# LLM 网关自动计费：kind → 计费 feature 映射（embed 是基础设施型调用，默认不计费；
+# LLM 网关自动计费：kind → 计费 feature 映射（embed 2026-12-29 起接入按量计费——
+# 旧"基础设施型默认不计费"已于成本打通轮统一按量，可用 credits.auto_charge_kinds 按需关停；
 # vision 由 ironman 插桩层按请求特征判定后以 kind="vision" 进入）
 GATEWAY_KIND_FEATURE: dict[str, str] = {
     "chat": "chat",
@@ -35,7 +36,7 @@ GATEWAY_KIND_DESC: dict[str, str] = {
     "embed": "AI 向量",
     "vision": "AI 视觉",
 }
-DEFAULT_AUTO_CHARGE_KINDS = "chat,chat_stream,extract,vision"
+DEFAULT_AUTO_CHARGE_KINDS = "chat,chat_stream,extract,vision,embed"
 
 
 class GatewayBillingMixin:
