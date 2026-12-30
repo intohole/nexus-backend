@@ -5,6 +5,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from typing import Awaitable, Callable, Optional
 
+from nexus.job_event_replay import JobEventReplay, JobEventRun, JobEventSubscription
 from nexus.logging import get_logger
 
 logger = get_logger("nexus.scheduler")
@@ -17,11 +18,26 @@ class JobManager:
     timeout_seconds=0 表示不设超时。
     """
 
-    def __init__(self, timeout_seconds: float = 0) -> None:
+    def __init__(self, timeout_seconds: float = 0, *, replay: bool = False) -> None:
         self._tasks: dict[int, asyncio.Task] = {}
-        self._users: dict[int, str] = {}
         self._subscribers: dict[int, set] = {}
         self._timeout_seconds = timeout_seconds
+        self._replay = JobEventReplay() if replay else None
+
+    def open_replay(self, job_id: int, owner: str, cursor: str | None = None) -> JobEventSubscription | None:
+        run = self._owned_run(job_id, owner)
+        return run.open(cursor) if run is not None else None
+
+    def replay_cursor(self, job_id: int, owner: str) -> str | None:
+        run = self._owned_run(job_id, owner)
+        return run.initial_cursor if run is not None else None
+
+    def _owned_run(self, job_id: int, owner: str) -> JobEventRun | None:
+        if self._replay is None:
+            return None
+        self._replay.prune()
+        run = self._replay.runs.get(job_id)
+        return run if run is not None and run.owner == owner else None
 
     def is_running(self, job_id: int) -> bool:
         task = self._tasks.get(job_id)
@@ -43,7 +59,9 @@ class JobManager:
     ) -> bool:
         if self.is_running(job_id):
             return False
-        self._users[job_id] = user_id
+        if self._replay is not None:
+            self._replay.prune()
+            self._replay.runs[job_id] = JobEventRun(user_id)
         task = asyncio.create_task(
             self._run(job_id, user_id, runner, on_event, terminal_types, timeout, timeout_message)
         )
@@ -75,6 +93,9 @@ class JobManager:
             await self._fail(job_id, user_id, on_event, {"type": "error", "errcode": "job_failed", "message": "后台任务出了点问题，请稍后再试"})
         finally:
             self._tasks.pop(job_id, None)
+            if self._replay is not None:
+                self._replay.runs[job_id].finish()
+                self._replay.prune()
 
     async def _loop(
         self,
@@ -88,7 +109,11 @@ class JobManager:
             await on_event(job_id, user_id, evt)
             await self._broadcast(job_id, evt)
             if evt.get("type") in terminal_types:
-                break
+                return
+        if self._replay is not None:
+            await self._fail(job_id, user_id, on_event, {
+                "type": "error", "errcode": "job_incomplete", "message": "生成未正常结束，请到历史中查看作品状态",
+            })
 
     async def _fail(
         self,
@@ -116,8 +141,13 @@ class JobManager:
                 self._subscribers.pop(job_id, None)
 
     async def _broadcast(self, job_id: int, evt: dict[str, object]) -> None:
+        if self._replay is not None:
+            self._replay.runs[job_id].append(self._replay_payload(evt))
         for queue in list(self._subscribers.get(job_id, set())):
             await queue.put(evt)
+
+    def _replay_payload(self, event: dict[str, object]) -> dict[str, object]:
+        return event
 
     async def events(
         self,

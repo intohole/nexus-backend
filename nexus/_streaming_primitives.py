@@ -32,9 +32,11 @@ def sse_event_dict(event_type: str, payload: Optional[dict[str, Any]] = None) ->
 
 
 def sse_data_line(
-    payload: dict[str, Any],
+    payload: dict[str, object],
     event: Optional[str] = None,
-    **json_kwargs: Any,
+    *,
+    event_id: str | None = None,
+    **json_kwargs: object,
 ) -> str:
     """将字典序列化为单条 data 行 SSE 事件。
 
@@ -45,9 +47,12 @@ def sse_data_line(
     json_kwargs 透传 json.dumps（如 default=str 序列化 datetime/Decimal）。
     """
     data_line = f"data: {json.dumps(payload, ensure_ascii=False, **json_kwargs)}\n\n"
+    if event_id is not None and any(char in event_id for char in "\r\n\0"):
+        raise ValueError("Invalid SSE event id")
+    prefix = f"id: {event_id}\n" if event_id is not None else ""
     if event:
-        return f"event: {event}\n{data_line}"
-    return data_line
+        prefix += f"event: {event}\n"
+    return prefix + data_line
 
 
 def sse_raw_frame(text: str) -> str:

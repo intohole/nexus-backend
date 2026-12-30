@@ -2,6 +2,13 @@
 
 # Changelog
 
+## [1.281.2] - 2026-12-30
+
+- 任务订阅：`JobManager(replay=True)` 支持按运行及游标回放短期事件；`replay_cursor` 返回起始游标，`open_replay` 校验运行与属主。`sse_data_line` 支持 `event_id`。默认关闭，不影响旧订阅者，不保证跨进程或跨重启回放。
+- 补录已合并公开面：`nexus.capability_router` 的 `Capability`、`CapabilityRouter`、`RouteResult`、`default_llm_fn`；`nexus.prompt_evolve` 的 `ChatResult`、`EvalResult`、`Field`、`Genome`、`LlmClient`、`Probe`、`PromptTarget`、`check_field`、`coverage`、`estimate_tokens`、`evolve`、`measure`、`parse_json`。
+- 上述优化器子模块还公开 CLI `main`、客户端常量 `DEFAULT_BASE_URL` 和 `DEFAULT_MODEL`、引擎 `anchors_ok`、`crossover`、`mutate`、`tournament`，以及模型常量 `INFEASIBLE`。
+- 归档此前未落文档的网关动态发现、向量调用计费和 JWKS 刷新限频变更；本记录不触发部署。
+
 ## [1.281.0] - 2026-12-25
 
 ### 去写死收口续：AIGC 成本所有权迁移 + 计费网关结构化 + 包根钉面补齐
