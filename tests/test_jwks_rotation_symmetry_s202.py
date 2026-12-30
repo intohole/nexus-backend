@@ -96,3 +96,28 @@ async def test_uc_sdk_reference_path_recovers_after_same_kid_key_change(monkeypa
     token = _sign(new_key, _payload())
     result = await sdk.verify_token(token)
     assert result.get("success") is True, result
+
+
+@pytest.mark.asyncio
+async def test_uc_sdk_unknown_kid_refresh_is_rate_limited(monkeypatch) -> None:
+    _, jwk = _pair()
+    sdk = UserCenterSDK(base_url="http://uc-test", app_key="app_test", app_secret="s")
+    sdk._jwks_by_kid = {KID: jwk}
+    sdk._jwks_fetched_at = time.time() - 999
+    calls = {"n": 0}
+
+    async def fake_refresh() -> None:
+        calls["n"] += 1
+        sdk._jwks_fetched_at = time.time()
+
+    async def fake_remote(token, permission=None, timeout=None):
+        return {"success": False, "detail": "Invalid token"}
+
+    monkeypatch.setattr(sdk, "_refresh_jwks", fake_refresh)
+    monkeypatch.setattr(sdk, "_verify_token_remote", fake_remote)
+    unknown = jose_jwt.encode(_payload(), "secret", algorithm="HS256", headers={"kid": "key-999"})
+    first = await sdk.verify_token(unknown)
+    second = await sdk.verify_token(unknown)
+    assert first.get("success") is not True
+    assert second.get("success") is not True
+    assert calls["n"] == 1

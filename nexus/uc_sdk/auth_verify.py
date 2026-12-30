@@ -54,7 +54,7 @@ class TokenVerifyMixin:
             header = jwt.get_unverified_header(token)
             kid = header.get("kid")
             key_jwk = self._jwks_by_kid.get(kid)
-            if key_jwk is None:
+            if key_jwk is None and time.time() - getattr(self, "_jwks_fetched_at", 0.0) > 60.0:
                 await self._refresh_jwks()
                 key_jwk = self._jwks_by_kid.get(kid)
             if key_jwk is None:
