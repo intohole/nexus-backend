@@ -8,6 +8,7 @@
 - 补录已合并公开面：`nexus.capability_router` 的 `Capability`、`CapabilityRouter`、`RouteResult`、`default_llm_fn`；`nexus.prompt_evolve` 的 `ChatResult`、`EvalResult`、`Field`、`Genome`、`LlmClient`、`Probe`、`PromptTarget`、`check_field`、`coverage`、`estimate_tokens`、`evolve`、`measure`、`parse_json`。
 - 上述优化器子模块还公开 CLI `main`、客户端常量 `DEFAULT_BASE_URL` 和 `DEFAULT_MODEL`、引擎 `anchors_ok`、`crossover`、`mutate`、`tournament`，以及模型常量 `INFEASIBLE`。
 - 归档此前未落文档的网关动态发现、向量调用计费和 JWKS 刷新限频变更；本记录不触发部署。
+- 新增 `nexus.kg_sdk` 公开面 `KgSDK`（financialKG 服务客户端：实体关系上下文 / 内容摄入 / 公司代码回填），消费方 goldenStock 证据包图谱关系面、新闻喂养与公司代码同步。
 
 ## [1.281.0] - 2026-12-25
 
